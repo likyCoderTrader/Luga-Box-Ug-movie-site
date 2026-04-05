@@ -590,8 +590,7 @@ function LoadingSkeleton() {
     <div className={styles.app}>
       <div className={styles.loadingScreen}>
         <div className={styles.loadingLogo}>
-          <div className={styles.logoIcon}><i className="ri-play-fill"></i></div>
-          <h1>LugaBox <sup>Pro</sup></h1>
+          <img src="/logo-full.png" alt="LugaBox Pro" className={styles.brandLogo} />
         </div>
         <div className={styles.loadingSpinner}></div>
         <p className={styles.loadingText}>Loading premium content...</p>
@@ -677,8 +676,7 @@ export default function MovieApp({ movies }) {
       <nav className={`${styles.navbar} ${navScrolled ? styles.scrolled : ''}`}>
         <div className={styles.navLeft}>
           <div className={styles.logo} onClick={() => { setActiveNav('home'); setSearchTerm(''); setSelectedMovie(null); }}>
-            <div className={styles.logoIcon}><i className="ri-play-fill"></i></div>
-            <h1>LugaBox <sup>Pro</sup></h1>
+            <img src="/logo-full.png" alt="LugaBox Pro" className={styles.brandLogo} />
           </div>
           <ul className={styles.navLinks}>
             <li className={activeNav === 'home' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('home'); setSearchTerm(''); }}>
@@ -839,8 +837,7 @@ export default function MovieApp({ movies }) {
          <div className={styles.footerGrid}>
             <div className={styles.footerCol}>
                <div className={styles.footerLogo}>
-                  <div className={styles.logoIcon}><i className="ri-play-fill"></i></div>
-                  <h2>LugaBox <sup>Pro</sup></h2>
+                  <img src="/logo-full.png" alt="LugaBox Pro" className={styles.brandLogo} />
                </div>
                <p>Experience the most premium translated cinematic content. Immerse yourself in stories with unmatched quality and depth.</p>
             </div>
