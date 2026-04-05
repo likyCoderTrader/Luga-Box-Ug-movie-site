@@ -1,6 +1,11 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { useApp } from '@/context/AppContext';
+import UserDashboard from './dashboard/UserDashboard';
+import UserSettings from './settings/UserSettings';
+import AdminPanel from './admin/AdminPanel';
 import styles from './MovieApp.module.css';
 
 // ─── Category ID mapping ───
@@ -619,8 +624,28 @@ function LoadingSkeleton() {
 // ═══════════════════════════════════════
 //  Main App Shell
 // ═══════════════════════════════════════
-export default function MovieApp({ movies }) {
-  const [selectedMovie, setSelectedMovie] = useState(null);
+export default function MovieApp({ movies, initialWatchId = null }) {
+  const { user, userProfile, isAdmin } = useAuth();
+  const { trackWatch, continueWatching } = useApp();
+
+  const [selectedMovie, setSelectedMovie] = useState(() => {
+    if (initialWatchId) {
+       return movies?.find(m => String(m.id) === String(initialWatchId)) || null;
+    }
+    return null;
+  });
+
+  // URL Sync for deep linking / routing
+  useEffect(() => {
+    if (selectedMovie) {
+       window.history.pushState(null, '', `/watch/${selectedMovie.id}`);
+    } else {
+       if (window.location.pathname.startsWith('/watch/')) {
+           window.history.pushState(null, '', '/');
+       }
+    }
+  }, [selectedMovie]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [navScrolled, setNavScrolled] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
@@ -737,6 +762,16 @@ export default function MovieApp({ movies }) {
             <li className={activeNav === 'mylist' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('mylist'); setSearchTerm(''); }}>
               <i className="ri-star-smile-line"></i> My List
             </li>
+            {user && (
+              <li className={activeNav === 'dashboard' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('dashboard'); setSearchTerm(''); }}>
+                <i className="ri-dashboard-line"></i> Dashboard
+              </li>
+            )}
+            {isAdmin && (
+              <li className={activeNav === 'admin' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('admin'); setSearchTerm(''); }}>
+                <i className="ri-shield-star-line"></i> Admin
+              </li>
+            )}
           </ul>
         </div>
         <div className={styles.navRight}>
@@ -871,6 +906,10 @@ export default function MovieApp({ movies }) {
                </div>
             )}
          </div>
+      ) : activeNav === 'dashboard' ? (
+         <UserDashboard movies={movies} onMovieClick={(m) => { setSelectedMovie(m); window.scrollTo({ top: 0 }); }} />
+      ) : activeNav === 'admin' && isAdmin ? (
+         <AdminPanel movies={movies} />
       ) : searchResults ? (
          <div className={styles.filteredSection}>
             <div className={styles.rowHeader}><h3 className={styles.rowTitle}>Search Results ({searchResults.length})</h3></div>
@@ -915,7 +954,7 @@ export default function MovieApp({ movies }) {
             </div>
             <div className={styles.footerCol}>
                <h4>Legal & Help</h4>
-               <ul className={styles.footerLinks}><li><a href="#">Terms</a></li><li><a href="#">Privacy</a></li><li><a href="#">Support</a></li><li><a href="#">Contact</a></li></ul>
+               <ul className={styles.footerLinks}><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li><li><a href="mailto:support@lugabox.com">Support</a></li><li><a href="mailto:contact@lugabox.com">Contact</a></li></ul>
             </div>
             <div className={styles.footerCol}>
                <h4>Get The App</h4>

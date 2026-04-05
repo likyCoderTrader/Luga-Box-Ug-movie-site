@@ -1,0 +1,730 @@
+/* ═══════════════════════════════════════
+   LugaBox — YouTube Style User Dashboard CSS
+   ═══════════════════════════════════════ */
+
+.youtubeDashboardLayout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh; /* Using full height for dashboard feel */
+  height: 100dvh;
+  background: #0f0f0f; /* YouTube Dark Mode Background */
+  color: #f1f1f1;
+  font-family: 'Roboto', Arial, sans-serif;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 100; /* overlay above everything when active */
+}
+
+/* ─── Top Appbar ─── */
+.topAppbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px;
+  height: 56px;
+  background: #0f0f0f;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.topAppbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.iconBtn {
+  background: transparent;
+  border: none;
+  color: #f1f1f1;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  position: relative;
+}
+.iconBtn:hover {
+  background: rgba(255,255,255,0.1);
+}
+
+.logoArea {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.logoArea h2 {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.topAppbarRight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.badgeTop {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #cc0000;
+  color: white;
+  font-size: 10px;
+  font-weight: bold;
+  padding: 1px 4px;
+  border-radius: 8px;
+  border: 1px solid #0f0f0f;
+}
+
+.topAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* ─── Layout Body ─── */
+.layoutBody {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0; /* fixes flex child expansion */
+}
+
+/* ─── Sidebar ─── */
+.sidebar {
+  width: 240px;
+  background: #0f0f0f;
+  overflow-y: auto;
+  transition: width 0.2s ease;
+  border-right: 1px solid rgba(255,255,255,0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebarCollapsed {
+  width: 72px;
+}
+
+.sidebarCollapsed .sidebarProfileInfo,
+.sidebarCollapsed .navLabel,
+.sidebarCollapsed .navBadge {
+  display: none;
+}
+
+.sidebarCollapsed .navItem {
+  flex-direction: column;
+  padding: 16px 0;
+  gap: 6px;
+  justify-content: center;
+}
+
+.sidebarCollapsed .navIcon {
+  margin-right: 0;
+}
+
+.sidebarProfile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  margin-bottom: 12px;
+}
+.sidebarAvatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+.sidebarGreeting {
+  font-size: 12px;
+  color: #aaaaaa;
+}
+.sidebarName {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.sidebarNav {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: transparent;
+  border: none;
+  color: #f1f1f1;
+  cursor: pointer;
+  margin-bottom: 4px;
+  transition: background 0.2s;
+  position: relative;
+  text-align: left;
+}
+.navItem:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.navActive {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #fff;
+  font-weight: 500;
+}
+.navIcon {
+  font-size: 24px;
+  margin-right: 16px;
+  width: 24px;
+  text-align: center;
+}
+.navLabel {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.navBadge {
+  margin-left: auto;
+  background: #cc0000;
+  color: white;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+/* ─── Main Content ─── */
+.mainContent {
+  flex: 1;
+  background: #0f0f0f;
+  overflow-y: auto;
+  padding: 24px 32px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabContentFade {
+  animation: fadeIn 0.4s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pageTitle {
+  font-size: 24px;
+  font-weight: 600;
+  margin-top: 0;
+  margin-bottom: 24px;
+}
+
+/* ─── Cards (White/Dark outlined boxes) ─── */
+.ytCard {
+  background: #ffffff;
+  color: #0f0f0f;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.1);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+/* For dark theme: */
+.ytCard {
+  background: #1f1f1f;
+  color: #f1f1f1;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+.ytCardHeader {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.ytCardHeader h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+.ytCardBody {
+  padding: 24px;
+}
+
+/* ─── Grid Dashboard Layout ─── */
+.dashboardGrid {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.gridColMain {
+  flex: 2;
+  min-width: 400px;
+}
+.gridColSide {
+  flex: 1;
+  min-width: 300px;
+}
+
+/* ─── Dashboard specific Elements ─── */
+.activityHero {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.activityVidImg {
+  width: 160px;
+  height: 90px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #333;
+}
+.activityStats p {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+}
+.activitySubtext {
+  color: #aaaaaa;
+  font-size: 13px !important;
+  margin-top: 8px;
+}
+
+.continueSection h4 {
+  font-size: 14px;
+  color: #aaaaaa;
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+.videoList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.videoListItem {
+  display: flex;
+  gap: 12px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+.videoListItem:hover {
+  background: rgba(255,255,255,0.05);
+}
+.vidImgWrapper {
+  width: 120px;
+  height: 68px;
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.vidImgWrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vidProgress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: rgba(255,255,255,0.2);
+}
+.vidProgress div {
+  height: 100%;
+  background: #ff0000;
+}
+.vidDetails {
+  flex: 1;
+}
+.vidTitle {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0 0 4px 0;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vidMeta {
+  font-size: 12px;
+  color: #aaaaaa;
+  margin: 0;
+}
+
+.analyticsSummary {
+  text-align: center;
+  margin-bottom: 16px;
+}
+.analyticsSummary p { margin: 0; font-size: 14px; color: #aaaaaa; }
+.analyticsSummary h2 { margin: 8px 0; font-size: 28px; font-weight: 500; }
+.analyticsChange { color: #2ba640 !important; font-size: 13px !important; }
+
+.separator {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin: 16px 0;
+}
+
+.analyticsDetails h4 {
+  font-size: 14px;
+  margin: 0;
+  font-weight: 500;
+}
+.analyticsSubtext {
+  font-size: 13px;
+  color: #aaaaaa;
+  margin: 4px 0 16px 0;
+}
+.analyticsRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.analyticsRow span:last-child {
+  font-weight: 500;
+}
+
+
+/* ─── Watch History Layout ─── */
+.contentListGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 800px;
+}
+.listCardRow {
+  display: flex;
+  gap: 16px;
+  cursor: pointer;
+  background: transparent;
+  transition: transform 0.2s;
+}
+.listImgWrap {
+  width: 240px;
+  height: 135px;
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #333;
+}
+.listImgWrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.historyProgress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: rgba(255,255,255,0.2);
+}
+.historyProgress div {
+  height: 100%;
+}
+.listInfoWrap {
+  flex: 1;
+  padding-top: 4px;
+}
+.listInfoWrap h4 {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+.listMeta {
+  color: #aaaaaa;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.listDesc {
+  color: #aaaaaa;
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ─── Favorites Grid ─── */
+.videosGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+.videoGridItem {
+  cursor: pointer;
+}
+.vidImgWrapperBase {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  background: #333;
+}
+.vidImgWrapperBase img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.2s;
+}
+.videoGridItem:hover .vidImgWrapperBase img {
+  transform: scale(1.05);
+}
+.vidGridInfo {
+  padding-right: 12px;
+}
+.vidGridTitle {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.vidGridMeta {
+  margin: 0;
+  font-size: 12px;
+  color: #aaaaaa;
+}
+
+/* ─── Analytics Tab ─── */
+.analyticsTabs {
+  display: flex;
+  gap: 32px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  margin-bottom: 24px;
+}
+.aTab {
+  padding: 12px 0;
+  color: #aaaaaa;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.aTabActive {
+  padding: 12px 0;
+  color: #3ea6ff;
+  font-size: 14px;
+  font-weight: 500;
+  border-bottom: 2px solid #3ea6ff;
+  cursor: pointer;
+}
+
+.metricsRow {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.metricCard {
+  flex: 1;
+  min-width: 200px;
+  background: #1f1f1f;
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.mLabel {
+  font-size: 14px;
+  color: #aaaaaa;
+}
+.metricCard h3 {
+  font-size: 28px;
+  font-weight: 500;
+  margin: 12px 0;
+}
+.mTrend {
+  font-size: 13px;
+  color: #2ba640;
+}
+.mTrendNeutral {
+  font-size: 13px;
+  color: #aaaaaa;
+}
+
+/* Bar Chart reused */
+.barChart {
+  display: flex;
+  gap: 20px;
+  align-items: flex-end;
+  height: 200px;
+  padding: 20px 0;
+  justify-content: space-between;
+}
+.barCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+.bar {
+  width: 100%;
+  max-width: 40px;
+  background: #3ea6ff;
+  border-radius: 4px 4px 0 0;
+  min-height: 4px;
+  transition: height 0.5s ease;
+}
+.barDay {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #aaaaaa;
+}
+
+/* ─── Empty State ─── */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+  color: #aaaaaa;
+}
+.emptyState img {
+  width: 160px;
+  margin-bottom: 24px;
+  opacity: 0.8;
+}
+.emptyState h4 {
+  font-size: 18px;
+  color: #f1f1f1;
+  margin: 0 0 8px 0;
+  font-weight: 500;
+}
+.emptyState p {
+  font-size: 14px;
+  margin: 0;
+}
+
+/* ─── Notifications ─── */
+.listContainer {
+  display: flex;
+  flex-direction: column;
+}
+.notifRow {
+  display: flex;
+  align-items: flex-start;
+  padding: 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  gap: 16px;
+  cursor: pointer;
+}
+.notifRow:hover {
+  background: rgba(255,255,255,0.05);
+}
+.notifUnread {
+  background: rgba(62, 166, 255, 0.1);
+}
+.notifAvatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.notifContent {
+  flex: 1;
+}
+.notifText {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.notifTime {
+  font-size: 12px;
+  color: #aaaaaa;
+}
+.notifAction {
+  color: #aaaaaa;
+}
+
+/* ─── Mobile Overlay ─── */
+.mobileOverlay {
+  display: none;
+  position: fixed;
+  top: 56px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 30;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.overlayActive {
+  display: block;
+  opacity: 1;
+}
+
+/* ─── Media Queries ─── */
+@media (max-width: 900px) {
+  .dashboardGrid {
+    flex-direction: column;
+  }
+  .gridColMain, .gridColSide {
+    flex: 100%;
+    min-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .mobileOverlay {
+    display: block;
+    pointer-events: none;
+  }
+  .overlayActive {
+    pointer-events: auto;
+  }
+  
+  .sidebar {
+    position: fixed;
+    top: 56px;
+    bottom: 0;
+    z-index: 40;
+    transform: translateX(-100%);
+  }
+  .sidebar:not(.sidebarCollapsed) {
+    transform: translateX(0);
+  }
+  .sidebarCollapsed {
+    width: 240px; /* Hide completely when toggled off */
+  }
+  
+  .listCardRow {
+    flex-direction: column;
+  }
+  .listImgWrap {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16/9;
+  }
+  
+  .mainContent {
+    padding: 16px;
+  }
+  
+  .topAppbarRight .badgeTop {
+    right: 40px; /* Adjust badge pos if needed */
+  }
+}

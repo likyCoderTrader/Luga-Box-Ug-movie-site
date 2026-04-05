@@ -1,0 +1,758 @@
+/* ═══════════════════════════════════════
+   LugaBox — YouTube Style Settings CSS
+   ═══════════════════════════════════════ */
+
+.youtubeSettingsLayout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: #0f0f0f;
+  color: #f1f1f1;
+  font-family: 'Roboto', Arial, sans-serif;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 100;
+}
+
+/* ─── Top Appbar ─── */
+.topAppbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px;
+  height: 56px;
+  background: #0f0f0f;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.topAppbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.iconBtn {
+  background: transparent;
+  border: none;
+  color: #f1f1f1;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  position: relative;
+}
+.iconBtn:hover {
+  background: rgba(255,255,255,0.1);
+}
+
+.logoArea {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.logoArea h2 {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.topAppbarCenter {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  max-width: 600px;
+  margin: 0 40px;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  background: #121212;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 40px;
+  padding: 4px 16px;
+  width: 100%;
+}
+.searchBox i {
+  color: #aaaaaa;
+  font-size: 18px;
+  margin-right: 8px;
+}
+.searchBox input {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 16px;
+  width: 100%;
+  padding: 6px 0;
+  outline: none;
+}
+.searchBox input::placeholder {
+  color: #aaaaaa;
+}
+
+.topAppbarRight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.badgeTop {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #cc0000;
+  color: white;
+  font-size: 10px;
+  font-weight: bold;
+  padding: 1px 4px;
+  border-radius: 8px;
+  border: 1px solid #0f0f0f;
+}
+
+.topAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* ─── Layout Body ─── */
+.layoutBody {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ─── Sidebar ─── */
+.sidebar {
+  width: 240px;
+  background: #0f0f0f;
+  overflow-y: auto;
+  transition: transform 0.3s ease, width 0.3s ease;
+  border-right: 1px solid rgba(255,255,255,0.05);
+  display: flex;
+  flex-direction: column;
+  z-index: 1000;
+}
+
+
+.sidebarCollapsed {
+  width: 72px;
+}
+
+.sidebarCollapsed .sidebarProfileInfo,
+.sidebarCollapsed .navLabel,
+.sidebarCollapsed .navBadge {
+  display: none;
+}
+
+.sidebarCollapsed .navItem {
+  flex-direction: column;
+  padding: 16px 0;
+  gap: 6px;
+  justify-content: center;
+}
+
+.sidebarCollapsed .navIcon {
+  margin-right: 0;
+}
+
+.sidebarProfile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  margin-bottom: 12px;
+}
+.sidebarAvatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+.sidebarGreeting {
+  font-size: 12px;
+  color: #aaaaaa;
+}
+.sidebarName {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.sidebarNav {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+}
+.navSeparator {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin: 12px 0;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: transparent;
+  border: none;
+  color: #f1f1f1;
+  cursor: pointer;
+  margin-bottom: 4px;
+  transition: background 0.2s;
+  position: relative;
+  text-align: left;
+}
+.navItem:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.navActive {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #fff;
+  font-weight: 500;
+}
+.navIcon {
+  font-size: 24px;
+  margin-right: 16px;
+  width: 24px;
+  text-align: center;
+}
+.navLabel {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.signOutBtn {
+  color: #aaaaaa;
+}
+.signOutBtn:hover {
+  color: #f1f1f1;
+}
+
+
+/* ─── Main Content ─── */
+.mainContent {
+  flex: 1;
+  background: #0f0f0f;
+  overflow-y: auto;
+  padding: 24px 32px;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+}
+
+
+.tabContentFade {
+  animation: fadeIn 0.4s ease-out;
+  max-width: 800px; /* Settings usually look better constrained */
+  margin: 0 auto;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pageTitle {
+  font-size: 24px;
+  font-weight: 600;
+  margin-top: 0;
+  margin-bottom: 24px;
+}
+
+/* ─── Cards ─── */
+.ytCard {
+  background: #1f1f1f;
+  color: #f1f1f1;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+
+.ytCardHeader {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.ytCardHeader h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.ytCardBody {
+  padding: 24px;
+}
+
+/* ─── Forms ─── */
+.profileHeader {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+.profileAvatarBig {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profileSubtext {
+  color: #aaaaaa;
+  font-size: 14px;
+  margin: 0 0 12px 0;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24px;
+}
+.formGroup label {
+  font-size: 14px;
+  color: #aaaaaa;
+  margin-bottom: 8px;
+}
+.ytInput {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 10px 16px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 16px;
+  width: 100%;
+}
+.ytInput:focus {
+  border-color: #3ea6ff;
+  outline: none;
+}
+.ytInput:disabled {
+  background: rgba(255,255,255,0.05);
+  color: #aaaaaa;
+  cursor: not-allowed;
+}
+select.ytInput {
+  appearance: none;
+  background: transparent url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 12px center/20px;
+}
+.ytInput option {
+  background-color: #1f1f1f;
+  color: #fff;
+}
+.inputHelp {
+
+  font-size: 12px;
+  color: #aaaaaa;
+  margin-top: 6px;
+}
+
+/* Toggles & Switches */
+.toggleGroup {
+  display: flex;
+  flex-direction: column;
+}
+.toggleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+}
+.toggleRow h4 {
+  margin: 0 0 4px 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.toggleRow p {
+  margin: 0;
+  font-size: 14px;
+  color: #aaaaaa;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(255,255,255,0.3);
+  transition: .2s;
+  border-radius: 24px;
+}
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .2s;
+  border-radius: 50%;
+}
+input:checked + .slider {
+  background-color: #3ea6ff;
+}
+input:checked + .slider:before {
+  transform: translateX(20px);
+}
+
+.separator {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  margin: 16px 0;
+}
+
+
+/* ─── Buttons ─── */
+.primaryBtn {
+  background: #3ea6ff;
+  color: #0f0f0f;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.primaryBtn:hover {
+  opacity: 0.9;
+}
+.primaryBtn:disabled {
+  background: rgba(255,255,255,0.2);
+  color: #888;
+  cursor: not-allowed;
+}
+
+.outlinedBtn {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #3ea6ff;
+  padding: 8px 16px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.outlinedBtn:hover {
+  background: rgba(62, 166, 255, 0.1);
+  border-color: transparent;
+}
+
+.dangerOutlinedBtn {
+  background: transparent;
+  border: 1px solid rgba(255,0,0,0.3);
+  color: #ff0000;
+  padding: 8px 16px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dangerOutlinedBtn:hover {
+  background: rgba(255, 0, 0, 0.1);
+  border-color: transparent;
+}
+
+
+/* ─── Specific Sections ─── */
+.securityRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.securityInfo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.securityInfo i {
+  font-size: 24px;
+  width: 40px;
+  height: 40px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.securityInfo h4 { margin: 0 0 4px 0; font-size: 15px; font-weight: 500; }
+.securityInfo p { margin: 0; font-size: 14px; color: #aaaaaa; }
+
+.deviceList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.deviceRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.deviceRow:last-child {
+  border-bottom: none;
+}
+.deviceIcon {
+  font-size: 24px;
+  color: #aaaaaa;
+}
+.deviceDetails {
+  flex: 1;
+}
+.deviceDetails h4 { margin: 0 0 6px 0; font-size: 15px; font-weight: 500; display:flex; align-items:center; gap:8px;}
+.deviceDetails p { margin: 0; font-size: 13px; color: #aaaaaa; }
+.currentBadge {
+  background: rgba(16, 185, 129, 0.2);
+  color: #10b981;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Subscription */
+.subscriptionHero {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+.subscriptionHero i {
+  font-size: 32px;
+  color: #a78bfa;
+  background: rgba(167, 139, 250, 0.1);
+  padding: 12px;
+  border-radius: 12px;
+}
+.subscriptionHero h3 { margin: 0 0 8px 0; font-size: 20px; font-weight: 500; }
+.subscriptionHero p { margin: 0 0 16px 0; font-size: 14px; color: #aaaaaa; }
+.subStatus { font-weight: 500; font-size: 14px; display: block;}
+.subPrice {
+  margin-left: auto;
+  text-align: right;
+}
+.subPrice h2 { margin: 0; font-size: 32px; font-weight: 500; }
+.subPrice span { color: #aaaaaa; font-size: 14px; }
+
+.featuresList {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 32px 0;
+}
+.featuresList li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #aaaaaa;
+}
+.featuresList i {
+  color: #10b981;
+}
+.subActions {
+  display: flex;
+  gap: 12px;
+}
+
+/* Danger Zone */
+.dangerZoneCard {
+  border: 1px solid rgba(255, 0, 0, 0.3);
+  padding: 24px;
+  border-radius: 8px;
+  margin-top: 32px;
+}
+.dangerZoneCard h3 {
+  color: #ff0000;
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.dangerZoneCard p {
+  color: #aaaaaa;
+  font-size: 14px;
+  margin: 0 0 16px 0;
+}
+.dangerBtn {
+  background: #ff0000;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+/* Maturity */
+.maturityGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.maturityCard {
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.1);
+  padding: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s;
+}
+.maturityCard:hover {
+  background: rgba(255,255,255,0.06);
+}
+.maturityActive {
+  background: rgba(62, 166, 255, 0.05);
+  border-color: #3ea6ff;
+}
+.maturityIcon {
+  font-size: 24px;
+  margin-bottom: 12px;
+  color: #aaaaaa;
+}
+.maturityActive .maturityIcon { color: #3ea6ff; }
+.maturityCard h4 { margin: 0 0 4px 0; font-size: 15px; font-weight: 500; }
+.maturityCard p { margin: 0; font-size: 13px; color: #aaaaaa; }
+
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #f1f1f1;
+  color: #0f0f0f;
+  padding: 12px 24px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 200;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  animation: slideUp 0.3s ease-out;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translate(-50%, 20px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ─── Mobile Overlay (Only active on small screens) ─── */
+.mobileOverlay {
+  display: none;
+  position: fixed;
+  top: 56px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 30;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+
+/* ─── Responsive ─── */
+@media (max-width: 768px) {
+  .youtubeSettingsLayout {
+    position: relative;
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+  .layoutBody {
+    flex-direction: column;
+    overflow: visible;
+  }
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 280px;
+    transform: translateX(-100%);
+    box-shadow: 20px 0 50px rgba(0,0,0,0.8);
+  }
+  .sidebar:not(.sidebarCollapsed) {
+    transform: translateX(0);
+  }
+  .sidebarCollapsed {
+    transform: translateX(-100%);
+  }
+
+  .mainContent {
+    padding: 20px 16px;
+    overflow: visible;
+  }
+  .topAppbarCenter {
+    display: none;
+  }
+  .profileHeader {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+  }
+  .ytCardBody {
+    padding: 16px;
+  }
+  .subscriptionHero {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .subPrice {
+    margin-left: 0;
+    text-align: center;
+    width: 100%;
+  }
+  .maturityGrid {
+    grid-template-columns: 1fr;
+  }
+  .securityRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .primaryBtn, .outlinedBtn, .dangerOutlinedBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Show overlay on mobile when sidebar is open */
+  .overlayActive {
+    display: block;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
