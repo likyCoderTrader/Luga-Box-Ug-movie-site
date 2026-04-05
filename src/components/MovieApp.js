@@ -609,25 +609,28 @@ export default function MovieApp({ movies }) {
   const [navScrolled, setNavScrolled] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
 
-  // FIX #5: Show loading state when movies are empty
-  if (!movies || movies.length === 0) {
-    return <LoadingSkeleton />;
-  }
-
-  const heroMovies = [...movies].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 1);
-  const currentHero = heroMovies[0] || null;
-
-  // FIX #6: Don't lock body scroll when on player page — only when in modal
-  // The player page handles its own scrolling
+  // ALL hooks MUST come before any conditional return
   useEffect(() => {
     const onScroll = () => setNavScrolled(window.scrollY > 20);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const categoryRows = useMemo(() => buildCategoryRows(movies), [movies]);
+  const categoryRows = useMemo(() => buildCategoryRows(movies || []), [movies]);
 
-  // FIX #7: Nav filter + search combined
+  const heroMovies = useMemo(() => {
+    if (!movies?.length) return [];
+    return [...movies].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 1);
+  }, [movies]);
+
+  // Loading state — AFTER all hooks
+  if (!movies || movies.length === 0) {
+    return <LoadingSkeleton />;
+  }
+
+  const currentHero = heroMovies[0] || null;
+
+  // Nav filter + search
   const filteredByNav = activeNav === 'home' ? null
     : activeNav === 'series' ? movies.filter(m => m.category_ids?.includes('14'))
     : null;
@@ -639,7 +642,7 @@ export default function MovieApp({ movies }) {
       })
     : null;
 
-  // FIX #8: Safe topic card image indices
+  // Safe topic card image indices
   const safePick = (idx) => movies[Math.min(idx, movies.length - 1)]?.artwork_url;
 
   const topicCards = [
