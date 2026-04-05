@@ -57,7 +57,9 @@ function fakeDuration(movieId) {
 // ═══════════════════════════════════════
 //  YouTube-Style Video Player Page
 // ═══════════════════════════════════════
-function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
+function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, toggleMyList }) {
+  const [activeEpisodeIdx, setActiveEpisodeIdx] = useState(0);
+  const currentMedia = movie.isSeriesGroup ? (movie.episodes[activeEpisodeIdx] || movie) : movie;
   const videoRef = useRef(null);
   const progressRef = useRef(null);
   const controlsTimer = useRef(null);
@@ -77,7 +79,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
   const [captionsOn, setCaptionsOn] = useState(false);
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const saved = myList && myList.some(m => m.id === movie.id);
   const [buffered, setBuffered] = useState(0);
   const [shareToast, setShareToast] = useState(false);
 
@@ -158,7 +160,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
   // FIX #3: Share button now copies URL to clipboard
   const handleShare = useCallback(() => {
     const url = window.location.href;
-    navigator.clipboard.writeText(`${movie.title} — Watch on LugaBox: ${url}`).then(() => {
+    navigator.clipboard.writeText(`${currentMedia.title} — Watch on LugaBox: ${url}`).then(() => {
       setShareToast(true);
       setTimeout(() => setShareToast(false), 2500);
     }).catch(() => {
@@ -166,20 +168,20 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
       setShareToast(true);
       setTimeout(() => setShareToast(false), 2500);
     });
-  }, [movie.title]);
+  }, [currentMedia.title]);
 
   // FIX #4: Download triggers download of the video or opens the video URL
   const handleDownload = useCallback(() => {
-    if (movie.video_url) {
+    if (currentMedia.video_url) {
       const a = document.createElement('a');
-      a.href = movie.video_url;
-      a.download = `${movie.title}.mp4`;
+      a.href = currentMedia.video_url;
+      a.download = `${currentMedia.title}.mp4`;
       a.target = '_blank';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
     }
-  }, [movie.video_url, movie.title]);
+  }, [currentMedia.video_url, currentMedia.title]);
 
   // Auto-hide controls
   const showControlsTemporarily = useCallback(() => {
@@ -241,13 +243,15 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
             onMouseMove={showControlsTemporarily}
             onMouseLeave={() => playing && setShowControls(false)}
           >
-            {movie.video_url ? (
+            {currentMedia.video_url ? (
               <video
+                key={currentMedia.video_url}
                 ref={videoRef}
-                src={movie.video_url}
+                src={currentMedia.video_url}
                 className={styles.videoElement}
                 onTimeUpdate={onTimeUpdate}
                 onLoadedMetadata={onLoadedMeta}
+                autoPlay
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 onEnded={() => setPlaying(false)}
@@ -379,13 +383,13 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
 
           {/* ─── Movie Info (YouTube Style) ─── */}
           <div className={styles.movieInfoSection}>
-            <h1 className={styles.movieInfoTitle}>{movie.title}</h1>
+            <h1 className={styles.movieInfoTitle}>{currentMedia.title}</h1>
 
             <div className={styles.movieInfoRow}>
               <div className={styles.movieInfoLeft}>
                 <span className={styles.movieInfoViews}>{(movie.views || 12400).toLocaleString()} views</span>
                 <span className={styles.movieInfoDot}>•</span>
-                <span className={styles.movieInfoDate}>{movie.upload_date ? new Date(movie.upload_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Apr 5, 2026'}</span>
+                <span className={styles.movieInfoDate}>{currentMedia.upload_date ? new Date(currentMedia.upload_date).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }) : 'Apr 5, 2026'}</span>
               </div>
               <div className={styles.movieInfoActions}>
                 <button className={`${styles.actionBtn} ${liked ? styles.actionActive : ''}`} onClick={() => { setLiked(!liked); setDisliked(false); }}>
@@ -399,7 +403,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
                   <i className="ri-share-forward-line"></i>
                   <span>Share</span>
                 </button>
-                <button className={`${styles.actionBtn} ${saved ? styles.actionActive : ''}`} onClick={() => setSaved(!saved)}>
+                <button className={`${styles.actionBtn} ${saved ? styles.actionActive : ''}`} onClick={() => toggleMyList && toggleMyList(movie)}>
                   <i className={saved ? "ri-bookmark-fill" : "ri-bookmark-line"}></i>
                   <span>Save</span>
                 </button>
@@ -432,7 +436,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
                 <span className={styles.descTag}>#Translated</span>
               </div>
               <p className={styles.descText}>
-                {movie.description || 'Enjoy this incredible VJ-translated movie on LugaBox. Experience cinema like never before with top-quality Luganda translations, crisp audio, and stunning visuals. Available in multiple quality options including 4K Ultra HD.'}
+                {currentMedia.description || movie.description || 'Enjoy this incredible premium content on LugaBox. Experience cinema like never before with top-quality translations, crisp audio, and stunning visuals. Available in multiple quality options including 4K Ultra HD.'}
               </p>
             </div>
           </div>
@@ -440,9 +444,22 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
 
         {/* ═══ RIGHT: Related Movies Sidebar ═══ */}
         <div className={styles.playerSidebar}>
-          <h3 className={styles.sidebarTitle}>Up Next</h3>
+          <h3 className={styles.sidebarTitle}>{movie.isSeriesGroup ? "Episodes" : "Up Next"}</h3>
           <div className={styles.sidebarList}>
-            {relatedMovies.map(m => {
+            {movie.isSeriesGroup ? movie.episodes.map((ep, idx) => {
+               return (
+                <div key={ep.id} className={styles.sidebarCard} style={{ background: activeEpisodeIdx === idx ? 'rgba(255,255,255,0.08)' : '', border: activeEpisodeIdx === idx ? '1px solid rgba(124,58,237,0.4)': ''}} onClick={() => { setActiveEpisodeIdx(idx); window.scrollTo({top:0}); }}>
+                  <div className={styles.sidebarThumb}>
+                    <img src={ep.artwork_url || movie.artwork_url} alt={ep.title} loading="lazy" />
+                    <div className={styles.sidebarDuration}>{ep.episode_number ? `Ep ${ep.episode_number}` : `Part ${idx+1}`}</div>
+                  </div>
+                  <div className={styles.sidebarInfo}>
+                    <p className={styles.sidebarCardTitle}>{ep.title}</p>
+                    <span className={styles.sidebarMeta}>{(ep.views || 0).toLocaleString()} views</span>
+                  </div>
+                </div>
+               );
+            }) : relatedMovies.map(m => {
               const mGenres = m.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean).slice(0,2) || [];
               return (
                 <div key={m.id} className={styles.sidebarCard} onClick={() => onMovieClick(m)}>
@@ -468,7 +485,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick }) {
 // ═══════════════════════════════════════
 //  Regular Movie Row
 // ═══════════════════════════════════════
-function MovieRow({ title, icon, movies, onMovieClick }) {
+function MovieRow({ title, icon, movies, onMovieClick, onExplore }) {
   const rowRef = useRef(null);
   const scroll = (dir) => {
     const el = rowRef.current;
@@ -480,7 +497,7 @@ function MovieRow({ title, icon, movies, onMovieClick }) {
     <div className={styles.rowSection}>
       <div className={styles.rowHeader}>
         <h3 className={styles.rowTitle}><i className={icon}></i> {title}</h3>
-        <div className={styles.viewAll}>Explore All <i className="ri-arrow-right-line"></i></div>
+        <div className={styles.viewAll} onClick={() => onExplore && onExplore(title)}>Explore All <i className="ri-arrow-right-line"></i></div>
       </div>
       <div className={styles.rowWrapper}>
         <button className={`${styles.rowArrow} ${styles.arrowLeft}`} onClick={() => scroll('left')}>
@@ -607,6 +624,23 @@ export default function MovieApp({ movies }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [navScrolled, setNavScrolled] = useState(false);
   const [activeNav, setActiveNav] = useState('home');
+  const [myList, setMyList] = useState([]);
+  const [toastMsg, setToastMsg] = useState('');
+
+  const toggleMyList = (movie) => {
+    setMyList(prev => prev.some(m => m.id === movie.id) ? prev.filter(m => m.id !== movie.id) : [...prev, movie]);
+  };
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  const handleExplore = (title) => {
+    setActiveNav('movies');
+    setSearchTerm(title.replace(' Masterpieces', '').replace('New Releases', ''));
+    window.scrollTo({top: 0});
+  };
 
   // ALL hooks MUST come before any conditional return
   useEffect(() => {
@@ -627,7 +661,8 @@ export default function MovieApp({ movies }) {
     return <LoadingSkeleton />;
   }
 
-  const currentHero = heroMovies[0] || null;
+  // Pin 'Top Gun' to the Hero banner as explicitly requested
+  const currentHero = movies.find(m => m.title?.toLowerCase().includes('top gun')) || movies[0] || null;
 
   // Nav filter + search
   const filteredByNav = activeNav === 'home' ? null
@@ -641,15 +676,18 @@ export default function MovieApp({ movies }) {
       })
     : null;
 
-  // Safe topic card image indices
-  const safePick = (idx) => movies[Math.min(idx, movies.length - 1)]?.artwork_url;
+  // Smart dynamic image pickers for Topics
+  const getTopicImg = useCallback((term) => {
+    const movieMatch = movies?.find(m => m.category_ids?.some(cid => (CATEGORY_MAP[cid] || '').toLowerCase().includes(term.toLowerCase())));
+    return movieMatch?.artwork_url || movies?.[0]?.artwork_url;
+  }, [movies]);
 
-  const topicCards = [
-    { title: 'Blockbusters', subtitle: 'Explore Now', bg: 'linear-gradient(135deg, #1f1c2c, #928dab)', icon: 'ri-vip-crown-fill', img: safePick(0) },
-    { title: 'Action TV', subtitle: 'Watch Live', bg: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)', icon: 'ri-sword-fill', img: safePick(5) },
-    { title: 'Comedy Geniuses', subtitle: 'Laugh Out Loud', bg: 'linear-gradient(135deg, #23074d, #cc5333)', icon: 'ri-emotion-laugh-fill', img: safePick(10) },
-    { title: 'Sci-Fi Worlds', subtitle: 'Beyond Reality', bg: 'linear-gradient(135deg, #093028, #237A57)', icon: 'ri-rocket-2-fill', img: safePick(15) },
-  ];
+  const topicCards = useMemo(() => [
+    { title: 'Blockbusters', subtitle: 'Explore Now', bg: 'linear-gradient(135deg, #1f1c2c, #928dab)', icon: 'ri-vip-crown-fill', img: getTopicImg('Action') },
+    { title: 'Action TV', subtitle: 'Watch Live', bg: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)', icon: 'ri-sword-fill', img: getTopicImg('Action') },
+    { title: 'Comedy Geniuses', subtitle: 'Laugh Out Loud', bg: 'linear-gradient(135deg, #23074d, #cc5333)', icon: 'ri-emotion-laugh-fill', img: getTopicImg('Comedy') },
+    { title: 'Sci-Fi Worlds', subtitle: 'Beyond Reality', bg: 'linear-gradient(135deg, #093028, #237A57)', icon: 'ri-rocket-2-fill', img: getTopicImg('Horror') },
+  ], [getTopicImg]);
 
   // ─── If a movie is selected, show full-page YouTube-style player ───
   if (selectedMovie) {
@@ -657,6 +695,8 @@ export default function MovieApp({ movies }) {
       <MoviePlayerPage
         movie={selectedMovie}
         allMovies={movies}
+        myList={myList}
+        toggleMyList={toggleMyList}
         onClose={() => setSelectedMovie(null)}
         onMovieClick={(m) => { setSelectedMovie(m); window.scrollTo({ top: 0 }); }}
       />
@@ -667,6 +707,12 @@ export default function MovieApp({ movies }) {
 
   return (
     <div className={styles.app}>
+      {/* ─── Global Toast ─── */}
+      {toastMsg && (
+         <div className={styles.toast}>
+            <i className="ri-information-line"></i> {toastMsg}
+         </div>
+      )}
       <div className={styles.bgOrbs}>
          <div className={styles.orb1}></div>
          <div className={styles.orb2}></div>
@@ -699,7 +745,7 @@ export default function MovieApp({ movies }) {
             <input type="text" placeholder="Search for movies, actors, VJs..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
           </div>
           <div className={styles.userIcon}><i className="ri-user-smile-fill"></i></div>
-          <button className={styles.btnSubscribe}>Upgrade to Pro</button>
+          <button className={styles.btnSubscribe} onClick={() => showToast('Redirecting to secure premium checkout...')}>Upgrade to Pro</button>
         </div>
       </nav>
 
@@ -726,7 +772,7 @@ export default function MovieApp({ movies }) {
               <button className={styles.btnMoreHero} onClick={() => setSelectedMovie(currentHero)}>
                 More Details
               </button>
-              <button className={styles.btnSquareLg} title="Add to list"><i className="ri-add-line"></i></button>
+              <button className={styles.btnSquareLg} title="Add to list" onClick={() => toggleMyList(currentHero)}><i className={myList && myList.some(m => m.id === currentHero?.id) ? "ri-check-line" : "ri-add-line"}></i></button>
             </div>
           </div>
         </section>
@@ -737,7 +783,7 @@ export default function MovieApp({ movies }) {
         <section className={styles.topicSection}>
            <div className={styles.topicGrid}>
               {topicCards.map((topic, i) => (
-                 <div key={i} className={styles.topicCard} style={{ background: topic.bg }}>
+                 <div key={i} className={styles.topicCard} style={{ background: topic.bg }} onClick={() => handleExplore(topic.title)}>
                      <h3>{topic.title}</h3>
                      <p><i className={topic.icon}></i> {topic.subtitle}</p>
                      {topic.img && <img src={topic.img} alt="topic" className={styles.topicImg} />}
@@ -753,7 +799,7 @@ export default function MovieApp({ movies }) {
          <>
            <Top10Row movies={movies} onMovieClick={setSelectedMovie} />
            {categoryRows.map(row => (
-              <MovieRow key={row.title} title={row.title} icon={row.icon} movies={row.movies} onMovieClick={setSelectedMovie} />
+              <MovieRow key={row.title} title={row.title} icon={row.icon} movies={row.movies} onMovieClick={setSelectedMovie} onExplore={handleExplore} />
            ))}
          </>
       ) : activeNav === 'movies' ? (
@@ -802,11 +848,28 @@ export default function MovieApp({ movies }) {
       ) : activeNav === 'mylist' ? (
          <div className={styles.filteredSection}>
             <div className={styles.rowHeader}><h3 className={styles.rowTitle}><i className="ri-star-smile-line"></i> My List</h3></div>
-            <div className={styles.emptyState}>
-               <i className="ri-bookmark-line"></i>
-               <p>Your list is empty</p>
-               <span className={styles.emptyStateSubtitle}>Movies you save will appear here</span>
-            </div>
+            {myList.length === 0 ? (
+               <div className={styles.emptyState}>
+                  <i className="ri-bookmark-line"></i>
+                  <p>Your list is empty</p>
+                  <span className={styles.emptyStateSubtitle}>Movies you save will appear here</span>
+               </div>
+            ) : (
+               <div className={styles.gridView}>
+                  {myList.map(movie => (
+                     <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
+                        <div className={styles.movieCardImg}>
+                           <img src={movie.artwork_url} alt={movie.title} loading="lazy" />
+                           <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
+                        </div>
+                        <div className={styles.movieCardStaticInfo}>
+                           <p className={styles.movieCardTitle}>{movie.title}</p>
+                           <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'VJ'}</p>
+                        </div>
+                     </div>
+                  ))}
+               </div>
+            )}
          </div>
       ) : searchResults ? (
          <div className={styles.filteredSection}>
@@ -857,8 +920,8 @@ export default function MovieApp({ movies }) {
             <div className={styles.footerCol}>
                <h4>Get The App</h4>
                <div className={styles.appBtnsContainer}>
-                  <button className={styles.appBtnPremium}><i className="ri-apple-fill"></i><div><span>Download on the</span><strong>App Store</strong></div></button>
-                  <button className={styles.appBtnPremium}><i className="ri-google-play-fill"></i><div><span>GET IT ON</span><strong>Google Play</strong></div></button>
+                  <button className={styles.appBtnPremium} onClick={() => showToast('Opening App Store...')}><i className="ri-apple-fill"></i><div><span>Download on the</span><strong>App Store</strong></div></button>
+                  <button className={styles.appBtnPremium} onClick={() => showToast('Opening Google Play...')}><i className="ri-google-play-fill"></i><div><span>GET IT ON</span><strong>Google Play</strong></div></button>
                </div>
             </div>
          </div>

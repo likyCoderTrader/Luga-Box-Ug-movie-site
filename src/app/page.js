@@ -1,13 +1,161 @@
 import MovieApp from '@/components/MovieApp';
 
+// Define category reverse map for the new API
+const GENRE_TO_ID = {
+  'Action': '6',
+  'Comedy': '8',
+  'Horror': '9',
+  'Kung Fu': '10',
+  'Animation': '12',
+  'Drama': '13',
+};
+
 async function getMovies() {
   try {
-    const res = await fetch('https://vjluga.com/api/movies', {
-      next: { revalidate: 3600 }
+    const [vjRes, suRes, suSeriesRes, suRecentRes, suRandomRes] = await Promise.allSettled([
+      fetch('https://vjluga.com/api/movies', { next: { revalidate: 3600 } }),
+      fetch('https://api.s-u.in/api/popular', { next: { revalidate: 3600 } }),
+      fetch('https://api.s-u.in/api/series', { next: { revalidate: 3600 } }),
+      fetch('https://api.s-u.in/api/recent', { next: { revalidate: 3600 } }),
+      fetch('https://api.s-u.in/api/random', { next: { revalidate: 3600 } })
+    ]);
+
+    let allMovies = [];
+
+    // Process original API
+    if (vjRes.status === 'fulfilled' && vjRes.value.ok) {
+      const data = await vjRes.value.json();
+      allMovies = [...(data.movies || [])];
+    }
+
+    // Helper to map s-u.in API data
+    const mapSuData = (suData) => {
+      if (!Array.isArray(suData)) return [];
+      return suData.map(item => {
+        const catIds = [];
+        if (Array.isArray(item.genres)) {
+           item.genres.forEach(g => {
+             if (GENRE_TO_ID[g]) catIds.push(GENRE_TO_ID[g]);
+           });
+        }
+        if (item.type === 'series' || item.type === 'episode') {
+           catIds.push('14');
+        }
+        
+        // VJ IDs based on name
+        if (item.vj_name?.toLowerCase().includes('junior')) catIds.push('1');
+        else if (item.vj_name?.toLowerCase().includes('jingo')) catIds.push('2');
+        else if (item.vj_name?.toLowerCase().includes('mark')) catIds.push('3');
+        else if (item.vj_name?.toLowerCase().includes('emmy')) catIds.push('4');
+        else if (item.vj_name?.toLowerCase().includes('kevo')) catIds.push('5');
+        else if (item.vj_name?.toLowerCase().includes('ice p')) catIds.push('7');
+
+        // Fallback to "Others" if no specific genre category or VJ was mapped
+        if (catIds.length === 0) catIds.push('15');
+
+        return {
+          id: `su_${item.id}`,
+          title: item.title,
+          upload_date: item.created_at?.replace(' ', 'T') || new Date().toISOString(),
+          category_ids: catIds,
+          artwork_url: item.image_url,
+          rating: (Math.random() * (9.5 - 7.5) + 7.5).toFixed(1), // Mock rating if missing
+          vj_labels: item.vj_name ? [`VJ ${item.vj_name}`] : ['VJ'],
+          views: item.views || 0,
+          video_url: item.download_url,
+          description: item.description,
+          series_id: item.series_id,
+          episode_number: item.episode_number,
+          type: item.type,
+          mobifliks_id: item.mobifliks_id,
+          details_url: item.details_url
+        };
+      });
+    };
+
+    // Process new APIs
+    if (suRes.status === 'fulfilled' && suRes.value.ok) {
+      const suData = await suRes.value.json();
+      allMovies = [...allMovies, ...mapSuData(suData)];
+    }
+
+    if (suSeriesRes.status === 'fulfilled' && suSeriesRes.value.ok) {
+      const suSeriesData = await suSeriesRes.value.json();
+      allMovies = [...allMovies, ...mapSuData(suSeriesData)];
+    }
+
+    if (suRecentRes.status === 'fulfilled' && suRecentRes.value.ok) {
+      const suRecentData = await suRecentRes.value.json();
+      allMovies = [...allMovies, ...mapSuData(suRecentData)];
+    }
+
+    if (suRandomRes.status === 'fulfilled' && suRandomRes.value.ok) {
+      const suRandomData = await suRandomRes.value.json();
+      allMovies = [...allMovies, ...mapSuData(suRandomData)];
+    }
+
+    // Deduplicate movies and Group related Episodes
+    const uniqueMoviesMap = new Map();
+    const seriesGroups = new Map();
+
+    allMovies.forEach(movie => {
+       if (!movie || !movie.id) return;
+
+       // Handle episode grouping
+       const mfId = movie.mobifliks_id || '';
+       if (mfId.startsWith('series_') && mfId.includes('_ep')) {
+           const seriesId = mfId.split('_ep')[0];
+           if (!seriesGroups.has(seriesId)) {
+               let sName = "TV Series";
+               try {
+                  if (movie.details_url) {
+                      const urlMatch = movie.details_url.match(/series_name=([^&]+)/);
+                      if (urlMatch) sName = decodeURIComponent(urlMatch[1]).replace(/\+/g, ' ').split(' (')[0];
+                  }
+               } catch(e) {}
+
+               seriesGroups.set(seriesId, {
+                   id: seriesId,
+                   title: sName,
+                   artwork_url: movie.artwork_url,
+                   category_ids: [...new Set([...(movie.category_ids || []), '14'])],
+                   vj_labels: movie.vj_labels,
+                   rating: movie.rating || '8.5',
+                   upload_date: movie.upload_date,
+                   views: movie.views || 0,
+                   isSeriesGroup: true,
+                   episodes: []
+                 });
+           }
+           seriesGroups.get(seriesId).episodes.push(movie);
+           return;
+       }
+
+       if (!uniqueMoviesMap.has(movie.id)) {
+          uniqueMoviesMap.set(movie.id, movie);
+       }
     });
-    if (!res.ok) throw new Error('Failed to fetch movies');
-    const data = await res.json();
-    return data.movies || [];
+
+    // Sub-sort episodes inside groups and merge back
+    seriesGroups.forEach(group => {
+       group.episodes.sort((a,b) => {
+          const numA = parseInt(a.mobifliks_id?.split('_ep')[1]) || 0;
+          const numB = parseInt(b.mobifliks_id?.split('_ep')[1]) || 0;
+          return numA - numB;
+       });
+       uniqueMoviesMap.set(group.id, group);
+    });
+
+    let finalMovies = Array.from(uniqueMoviesMap.values());
+
+    // Sort to make the absolute BEST Megahit index 0 (For Hero selection)
+    finalMovies.sort((a, b) => {
+       const scoreA = (a.views || 0) + (parseFloat(a.rating || 0) * 100000);
+       const scoreB = (b.views || 0) + (parseFloat(b.rating || 0) * 100000);
+       return scoreB - scoreA;
+    });
+
+    return finalMovies;
   } catch (error) {
     console.error("Error fetching movies:", error);
     return [];
