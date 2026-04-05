@@ -1,4 +1,5 @@
 import { Inter, Outfit } from "next/font/google";
+import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: '--font-body' });
@@ -17,6 +18,7 @@ export default function RootLayout({ children }) {
       </head>
       <body suppressHydrationWarning className={`${inter.variable} ${outfit.variable}`} style={{ fontFamily: 'var(--font-body)' }}>
         {children}
+        <Analytics />
       </body>
     </html>
   );
