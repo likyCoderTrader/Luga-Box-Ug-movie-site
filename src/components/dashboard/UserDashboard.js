@@ -9,7 +9,7 @@ import styles from './UserDashboard.module.css';
 
 export default function UserDashboard({ movies, onMovieClick, onHome }) {
   const { user, userProfile, signOut } = useAuth();
-  const { continueWatching, recentlyViewed, favorites, totalWatchTime, moviesCompleted, completionRate, notifications, unreadCount, showConfirm } = useApp();
+  const { watchHistory, continueWatching, recentlyViewed, favorites, totalWatchTime, moviesCompleted, completionRate, notifications, unreadCount, showConfirm } = useApp();
   const [activeTab, setActiveTab] = useState('overview');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
@@ -30,10 +30,23 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
     return `${mins}m`;
   };
 
-  const weeklyData = useMemo(() => [
-    { day: 'Mon', hours: 1.2 }, { day: 'Tue', hours: 2.5 }, { day: 'Wed', hours: 0.8 },
-    { day: 'Thu', hours: 3.1 }, { day: 'Fri', hours: 1.9 }, { day: 'Sat', hours: 4.2 }, { day: 'Sun', hours: 3.5 },
-  ], []);
+  const weeklyData = useMemo(() => {
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const now = new Date();
+    const stats = days.map(day => ({ day, hours: 0 }));
+
+    watchHistory.forEach(item => {
+      const date = new Date(item.watched_at);
+      const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+      if (diffDays < 7) {
+        stats[date.getDay()].hours += (item.progress_seconds || 0) / 3600;
+      }
+    });
+    
+    // Return Monday-Sunday order
+    return [...stats.slice(1), stats[0]];
+  }, [watchHistory]);
+  
   const maxHours = Math.max(...weeklyData.map(d => d.hours), 1);
 
   const genreStats = useMemo(() => {
@@ -47,26 +60,32 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
   }, [movies]);
 
   const tabs = [
-    { id: 'overview', label: 'Dashboard', icon: 'ri-dashboard-3-line' },
+    { id: 'overview', label: 'Overview', icon: 'ri-dashboard-3-line' },
     { id: 'history', label: 'History', icon: 'ri-history-line' },
     { id: 'favorites', label: 'Favorites', icon: 'ri-heart-3-line' },
+    { id: 'notifications', label: 'Notifications', icon: 'ri-notification-3-line' },
     { id: 'settings', label: 'Settings', icon: 'ri-settings-3-line' },
   ];
 
   return (
-    <div className={styles.youtubeDashboardLayout}>
+    <div className={styles.dashboardLayout}>
       <header className={styles.topAppbar}>
         <div className={styles.topAppbarLeft}>
           <button className={styles.iconBtn} onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
             <i className="ri-menu-line"></i>
           </button>
           <div className={styles.logoArea} onClick={() => onHome?.()}>
-            <i className="ri-youtube-line" style={{color: '#ff0000', fontSize: '24px', marginRight: '8px'}}></i>
-            <h2>Dashboard</h2>
+            <i className="ri-play-circle-fill" style={{ color: '#3ea6ff', fontSize: '28px' }}></i>
+            <h2>LugaBox <span style={{ opacity: 0.5, fontWeight: 500, fontSize: '0.8em' }}>Dashboard</span></h2>
           </div>
         </div>
         <div className={styles.topAppbarRight}>
-           <img src={avatarUrl || undefined} alt={displayName} className={styles.topAvatar} onClick={() => setIsSidebarOpen(false)} />
+           <div className={styles.navUserActions}>
+             <button className={styles.iconBtn} onClick={() => onHome?.()} title="Return to Home">
+               <i className="ri-home-5-line"></i>
+             </button>
+             <img src={avatarUrl || undefined} alt={displayName} className={styles.topAvatar} />
+           </div>
         </div>
       </header>
 
@@ -79,13 +98,13 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
           <div className={styles.sidebarProfile}>
             <img src={avatarUrl || undefined} alt={displayName} className={styles.sidebarAvatar} />
             <div className={styles.sidebarProfileInfo}>
-              <span className={styles.sidebarGreeting}>Your Dashboard</span>
+              <span className={styles.sidebarGreeting}>Welcome back,</span>
               <h3 className={styles.sidebarName}>{displayName}</h3>
             </div>
           </div>
           <nav className={styles.sidebarNav}>
             <button className={styles.navItem} onClick={() => onHome?.()} title="Go to Homepage">
-              <i className={`ri-home-5-line ${styles.navIcon}`}></i>
+              <i className={`ri-home-line ${styles.navIcon}`}></i>
               <span className={styles.navLabel}>Home</span>
             </button>
             
@@ -121,38 +140,38 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
           {/* ═══ OVERVIEW TAB ═══ */}
           {activeTab === 'overview' && (
             <div className={styles.tabContentFade}>
-              <h1 className={styles.pageTitle}>Welcome, {displayName}</h1>
+              <h1 className={styles.pageTitle}>Dashboard Overview</h1>
               
               <div className={styles.dashboardGrid}>
                 {/* primary column */}
                 <div className={styles.gridColMain}>
-                  <div className={styles.ytCard}>
-                    <div className={styles.ytCardHeader}>
-                       <h3>Latest activity</h3>
+                  <div className={styles.dashCard}>
+                    <div className={styles.dashCardHeader}>
+                       <h3>Activity Highlights</h3>
                     </div>
-                    <div className={styles.ytCardBody}>
+                    <div className={styles.dashCardBody}>
                        <div className={styles.activityHero}>
-                          <img src={continueWatching[0]?.artwork_url || movies?.[0]?.artwork_url || undefined} alt="Video" className={styles.activityVidImg} />
+                          <img src={continueWatching[0]?.artwork_url || movies?.[0]?.artwork_url || undefined} alt="Movie" className={styles.activityVidImg} />
                           <div className={styles.activityStats}>
-                             <p><strong>{moviesCompleted || 24}</strong> movies finished</p>
-                             <p><strong>{formatTime(totalWatchTime || 44640)}</strong> watch time</p>
-                             <p className={styles.activitySubtext}>Impressive stats for this week.</p>
+                             <p><strong>{moviesCompleted || 0}</strong> movies completed</p>
+                             <p><strong>{formatTime(totalWatchTime || 0)}</strong> total watched</p>
+                             <p className={styles.activitySubtext}>Your viewing habits at a glance.</p>
                           </div>
                        </div>
                        <div className={styles.continueSection}>
-                          <h4>Continue watching</h4>
+                          <h4>Pick up where you left off</h4>
                           <div className={styles.videoList}>
-                            {(continueWatching.length > 0 ? continueWatching : (movies || []).slice(2, 5).map(m => ({ ...m, movie_id: m.id, movie_title: m.title, progress_seconds: Math.random() * 4000 + 1000, duration_seconds: 7200 }))).map((item, i) => {
-                              const movie = movies?.find(m => String(m.id) === String(item.movie_id)) || item;
-                              const pct = item.duration_seconds > 0 ? Math.round((item.progress_seconds / item.duration_seconds) * 100) : 45;
+                            {(continueWatching.length > 0 ? continueWatching : (movies || []).slice(0, 3)).map((item, i) => {
+                              const movie = movies?.find(m => String(m.id) === String(item.movie_id || item.id)) || item;
+                              const pct = item.duration_seconds > 0 ? Math.round((item.progress_seconds / item.duration_seconds) * 100) : (item.completed ? 100 : 0);
                               return (
                                 <div key={i} className={styles.videoListItem} onClick={() => onMovieClick?.(movie)}>
                                   <div className={styles.vidImgWrapper}>
-                                    <img src={item.artwork_url || movie.artwork_url || undefined} alt={item.movie_title || movie.title} />
-                                    <div className={styles.vidProgress}><div style={{ width: `${pct}%` }}></div></div>
+                                    <img src={item.artwork_url || movie.artwork_url} alt={movie.title} />
+                                    {pct > 0 && <div className={styles.vidProgress}><div style={{ width: `${pct}%` }}></div></div>}
                                   </div>
                                   <div className={styles.vidDetails}>
-                                    <p className={styles.vidTitle}>{item.movie_title || movie.title}</p>
+                                    <p className={styles.vidTitle}>{movie.title}</p>
                                     <p className={styles.vidMeta}>{pct}% watched</p>
                                   </div>
                                 </div>
@@ -166,38 +185,59 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
 
                 {/* secondary column */}
                 <div className={styles.gridColSide}>
-                  <div className={styles.ytCard}>
-                    <div className={styles.ytCardHeader}><h3>Channel analytics</h3></div>
-                    <div className={styles.ytCardBody}>
+                  <div className={styles.dashCard}>
+                    <div className={styles.dashCardHeader}><h3>Personal Insights</h3></div>
+                    <div className={styles.dashCardBody}>
                       <div className={styles.analyticsSummary}>
-                         <p>Current subscribers (streak)</p>
-                         <h2>{userProfile?.watch_streak || 7} Days</h2>
-                         <p className={styles.analyticsChange}><i className="ri-arrow-up-line"></i> +2  in last 7 days</p>
+                         <p>Current Watch Streak</p>
+                         <h2>{userProfile?.watch_streak || 0} Days</h2>
+                         <p className={styles.analyticsChange} style={{ color: (userProfile?.watch_streak || 0) > 0 ? '#2ba640' : '#aaa' }}>
+                           <i className={(userProfile?.watch_streak || 0) > 0 ? "ri-fire-fill" : "ri-calendar-line"}></i> 
+                           {(userProfile?.watch_streak || 0) > 0 ? ' Keep it up!' : ' Start watching today'}
+                         </p>
                       </div>
+
+                      <div className={styles.barChart}>
+                        {weeklyData.map((d, i) => (
+                          <div key={i} className={styles.barCol}>
+                            <div 
+                              className={styles.bar} 
+                              style={{ height: `${(d.hours / maxHours) * 100}%` }}
+                              title={`${d.hours.toFixed(1)} hours`}
+                            ></div>
+                            <span className={styles.barDay}>{d.day}</span>
+                          </div>
+                        ))}
+                      </div>
+
                       <hr className={styles.separator} />
                       <div className={styles.analyticsDetails}>
                          <h4>Summary</h4>
-                         <p className={styles.analyticsSubtext}>Last 28 days</p>
+                         <p className={styles.analyticsSubtext}>Lifetime Statistics</p>
                          <div className={styles.analyticsRow}>
-                            <span>Watch time (hours)</span>
-                            <span>{Math.round((totalWatchTime || 44640)/3600)}</span>
+                            <span>Hours Watched</span>
+                            <span>{Math.round((totalWatchTime || 0)/3600)}h</span>
                          </div>
                          <div className={styles.analyticsRow}>
-                            <span>Completion rate</span>
+                            <span>Completion Rate</span>
                             <span>{completionRate}%</span>
+                         </div>
+                         <div className={styles.analyticsRow}>
+                            <span>Favorites</span>
+                            <span>{favorites.length}</span>
                          </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className={styles.ytCard}>
-                    <div className={styles.ytCardHeader}><h3>Recommendations</h3></div>
-                    <div className={styles.ytCardBody}>
+                  <div className={styles.dashCard}>
+                    <div className={styles.dashCardHeader}><h3>Just For You</h3></div>
+                    <div className={styles.dashCardBody}>
                       <div className={styles.videoList}>
                         {recommendations.slice(0,3).map((movie, i) => (
                           <div key={i} className={styles.videoListItem} onClick={() => onMovieClick?.(movie)}>
                             <div className={styles.vidImgWrapper}>
-                              <img src={movie.artwork_url || undefined} alt={movie.title} />
+                              <img src={movie.artwork_url} alt={movie.title} />
                             </div>
                             <div className={styles.vidDetails}>
                               <p className={styles.vidTitle}>{movie.title}</p>
@@ -217,36 +257,16 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
           {activeTab === 'history' && (
             <div className={styles.tabContentFade}>
               <h1 className={styles.pageTitle}>Watch history</h1>
-              <div className={styles.videosGrid}>
-                {(recentlyViewed.length > 0 ? recentlyViewed : (movies || []).slice(0, 10).map(m => ({ ...m, movie_id: m.id, movie_title: m.title, artwork_url: m.artwork_url, progress_seconds: Math.random() * 5000 + 500, duration_seconds: 7200, completed: Math.random() > 0.5 }))).map((item, i) => {
-                  const movie = movies?.find(m => String(m.id) === String(item.movie_id)) || item;
-                  const pct = item.duration_seconds > 0 ? Math.round((item.progress_seconds / item.duration_seconds) * 100) : 50;
-                  return (
-                    <MovieCard 
-                      key={movie.id} 
-                      movie={movie} 
-                      onClick={() => onMovieClick?.(movie)} 
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ═══ FAVORITES TAB ═══ */}
-          {activeTab === 'favorites' && (
-            <div className={styles.tabContentFade}>
-              <h1 className={styles.pageTitle}>Favorites</h1>
-              {favorites.length === 0 ? (
+              {recentlyViewed.length === 0 ? (
                 <div className={styles.emptyState}>
-                  <img src="https://www.gstatic.com/youtube/img/creator/no_content_illustration_v3.svg" alt="Empty" />
-                  <h4>No favorites yet</h4>
-                  <p>Content you love will show up here</p>
+                  <i className="ri-history-line" style={{fontSize: '64px', opacity: 0.3, marginBottom: '16px'}}></i>
+                  <h4>Your history is empty</h4>
+                  <p>Movies you watch will appear here.</p>
                 </div>
               ) : (
                 <div className={styles.videosGrid}>
-                  {favorites.map((fav, i) => {
-                    const movie = movies?.find(m => String(m.id) === fav.movie_id) || fav;
+                  {recentlyViewed.map((item, i) => {
+                    const movie = movies?.find(m => String(m.id) === String(item.movie_id)) || item;
                     return (
                       <MovieCard 
                         key={movie.id} 
@@ -259,6 +279,61 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
               )}
             </div>
           )}
+
+          {/* ═══ FAVORITES TAB ═══ */}
+          {activeTab === 'favorites' && (
+            <div className={styles.tabContentFade}>
+              <h1 className={styles.pageTitle}>Saved Favorites</h1>
+              {favorites.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <i className="ri-heart-3-line" style={{fontSize: '64px', opacity: 0.3, marginBottom: '16px'}}></i>
+                  <h4>No favorites yet</h4>
+                  <p>Tap the heart icon on any movie to save it here.</p>
+                </div>
+              ) : (
+                <div className={styles.videosGrid}>
+                  {favorites.map((fav, i) => {
+                    const movie = movies?.find(m => String(m.id) === String(fav.movie_id)) || fav;
+                    return (
+                      <MovieCard 
+                        key={movie.id} 
+                        movie={movie} 
+                        onClick={() => onMovieClick?.(movie)} 
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+          {/* ═══ NOTIFICATIONS TAB ═══ */}
+          {activeTab === 'notifications' && (
+            <div className={styles.tabContentFade}>
+              <h1 className={styles.pageTitle}>Notifications</h1>
+              {notifications.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <i className="ri-notification-off-line" style={{fontSize: '64px', opacity: 0.3, marginBottom: '16px'}}></i>
+                  <h4>No notifications</h4>
+                  <p>You're all caught up!</p>
+                </div>
+              ) : (
+                <div className={styles.listContainer}>
+                  {notifications.map((notif) => (
+                    <div key={notif.id} className={`${styles.notifRow} ${!notif.read ? styles.notifUnread : ''}`}>
+                      <div className={styles.notifAvatar}>
+                        <i className="ri-notification-3-fill" style={{fontSize: '24px', color: '#ff0000'}}></i>
+                      </div>
+                      <div className={styles.notifContent}>
+                        <p className={styles.notifText}>{notif.message}</p>
+                        <span className={styles.notifTime}>{new Date(notif.created_at).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ═══ SETTINGS TAB ═══ */}
           {activeTab === 'settings' && (
             <div className={styles.tabContentFade}>

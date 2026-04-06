@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/utils/supabase';
 import { useAuth } from './AuthContext';
 
@@ -8,6 +8,7 @@ const AppContext = createContext({});
 
 export const AppProvider = ({ children }) => {
   const { user } = useAuth();
+  const lastUserId = useRef(null);
   const [watchHistory, setWatchHistory] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -42,15 +43,26 @@ export const AppProvider = ({ children }) => {
 
   // ─── Fetch user data from Supabase ───
   const loadUserData = useCallback(async () => {
+    // If no user, or user changed to null, wipe all state immediately
     if (!user) {
-      setWatchHistory([]);
-      setFavorites([]);
-      setNotifications([]);
-      setUnreadCount(0);
-      setSubscriptions([]);
-      setUserLikes([]);
+      if (lastUserId.current !== null) {
+        setWatchHistory([]);
+        setFavorites([]);
+        setNotifications([]);
+        setUnreadCount(0);
+        setSubscriptions([]);
+        setUserLikes([]);
+        lastUserId.current = null;
+      }
       return;
     }
+
+    // If user is same as last time, don't re-fetch everything
+    if (user.id === lastUserId.current) return;
+    
+    // Mark this user as being loaded
+    lastUserId.current = user.id;
+
     try {
       const [histRes, favRes, notifRes, subRes, likesRes] = await Promise.allSettled([
         supabase.from('watch_history').select('*').eq('user_id', user.id).order('watched_at', { ascending: false }).limit(50),
@@ -72,7 +84,9 @@ export const AppProvider = ({ children }) => {
     }
   }, [user]);
 
-  useEffect(() => { loadUserData(); }, [loadUserData]);
+  useEffect(() => { 
+    loadUserData(); 
+  }, [loadUserData]);
 
   // ─── Watch History ───
   const trackWatch = useCallback(async (movie, progressSeconds, durationSeconds) => {

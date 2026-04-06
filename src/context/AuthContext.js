@@ -58,13 +58,30 @@ export const AuthProvider = ({ children }) => {
 
     getSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       const currentUser = session?.user ?? null;
       setUser(currentUser);
-      if (currentUser) {
-        await fetchProfile(currentUser.id);
-      } else {
+      
+      if (currentUser && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+        // Fetch existing profile
+        const profile = await fetchProfile(currentUser.id);
+        
+        // If profile exists but is missing metadata, or if it's a new Google sign-in, sync it
+        const googleMeta = currentUser.user_metadata;
+        if (googleMeta && (!profile || !profile.display_name || !profile.avatar_url)) {
+          const updates = {
+            id: currentUser.id,
+            display_name: profile?.display_name || googleMeta.full_name || googleMeta.name,
+            avatar_url: profile?.avatar_url || googleMeta.avatar_url || googleMeta.picture,
+            updated_at: new Date().toISOString(),
+          };
+          
+          const { data: updatedProfile } = await supabase.from('user_profiles').upsert(updates).select().single();
+          if (updatedProfile) setUserProfile(updatedProfile);
+        }
+      } else if (event === 'SIGNED_OUT') {
         setUserProfile(null);
+        setUser(null);
       }
       setLoading(false);
     });
@@ -81,11 +98,13 @@ export const AuthProvider = ({ children }) => {
   };
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (!error) {
+    try {
       setUserProfile(null);
+      setUser(null);
+      await supabase.auth.signOut();
+    } catch (e) {
+      console.error('Sign out error:', e);
     }
-    if (error) throw error;
   };
 
   const signInWithEmail = async (email, password) => {

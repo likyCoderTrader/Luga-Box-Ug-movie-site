@@ -298,6 +298,31 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
     }
   }, []);
 
+  // ─── Auth State Sync ───
+  useEffect(() => {
+    if (!user) {
+      setActiveNav('home');
+      setShowAdminPanel(false);
+      setSelectedMovie(null);
+    }
+  }, [user]);
+
+  // ─── Initial Load ───
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const { data, error } = await supabase.from('movies').select('*').order('upload_date', { ascending: false });
+        if (error) throw error;
+        setMovies(data || []);
+      } catch (err) {
+        console.error('Movies fetch failed:', err);
+      } finally {
+        setMainLoading(false);
+      }
+    };
+    loadData();
+  }, []);
+
   const onLoadedMeta = useCallback(() => {
     const v = videoRef.current;
     if (v) setDuration(v.duration);

@@ -1,4 +1,11 @@
-/* ─── Premium Cinematic Auth UI ─── */
+/* ─── Premium Cinematic Auth UI (Glassmorphism 2.0) ─── */
+
+:root {
+  --auth-accent: #7c3aed;
+  --auth-accent-glow: rgba(124, 58, 237, 0.4);
+  --auth-bg: rgba(8, 11, 24, 0.85);
+  --auth-border: rgba(255, 255, 255, 0.1);
+}
 
 .modalBackdrop {
   position: fixed;
@@ -7,33 +14,33 @@
   align-items: center;
   justify-content: center;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(12px);
-  animation: fadeIn 0.35s ease-out;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(25px) saturate(180%);
+  animation: fadeIn 0.5s cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 
 @keyframes fadeIn {
   from { opacity: 0; backdrop-filter: blur(0px); }
-  to { opacity: 1; backdrop-filter: blur(12px); }
+  to { opacity: 1; backdrop-filter: blur(25px); }
 }
 
 .authModalBox {
   position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   max-height: 90vh;
-  background: rgba(8, 11, 24, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--auth-bg);
+  border: 1px solid var(--auth-border);
   border-radius: 32px;
-  padding: 2.5rem 2rem 1.5rem;
+  padding: 3rem 2.5rem 2rem;
   box-shadow: 
-    0 25px 50px -12px rgba(0, 0, 0, 0.8),
-    0 0 40px rgba(124, 58, 237, 0.05);
+    0 25px 80px -12px rgba(0, 0, 0, 0.9),
+    0 0 40px var(--auth-accent-glow);
   overflow-y: auto;
   overflow-x: hidden;
-  animation: modalScaleUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   scrollbar-width: thin;
-  scrollbar-color: rgba(124, 58, 237, 0.3) transparent;
+  scrollbar-color: var(--auth-accent) transparent;
 }
 
 .authModalBox::-webkit-scrollbar {
@@ -53,8 +60,8 @@
   background: rgba(124, 58, 237, 0.5);
 }
 
-@keyframes modalScaleUp {
-  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+@keyframes modalSlideUp {
+  from { opacity: 0; transform: scale(0.95) translateY(40px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
@@ -75,24 +82,25 @@
   position: absolute;
   top: 24px;
   right: 24px;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
   color: #fff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  transition: all 0.2s ease;
+  font-size: 22px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 10;
 }
 
 .modalClose:hover {
-  background: rgba(255, 255, 255, 0.1);
-  transform: rotate(90deg);
+  background: rgba(255, 255, 255, 0.15);
+  transform: rotate(90deg) scale(1.1);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .authContent {
