@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import UserSettings from '../settings/UserSettings';
+import { MovieCard } from '../common/MovieCard';
 import styles from './UserDashboard.module.css';
 
 export default function UserDashboard({ movies, onMovieClick, onHome }) {
@@ -221,18 +222,11 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
                   const movie = movies?.find(m => String(m.id) === String(item.movie_id)) || item;
                   const pct = item.duration_seconds > 0 ? Math.round((item.progress_seconds / item.duration_seconds) * 100) : 50;
                   return (
-                    <div key={i} className={styles.videoGridItem} onClick={() => onMovieClick?.(movie)}>
-                      <div className={styles.vidImgWrapperBase}>
-                        <img src={item.artwork_url || movie.artwork_url || null} alt={item.movie_title || movie.title} />
-                        <div className={styles.historyProgress}><div style={{ width: `${item.completed ? 100 : pct}%`, background: '#ff0000' }}></div></div>
-                      </div>
-                      <div className={styles.vidGridInfo}>
-                        <h4 className={styles.vidGridTitle}>{item.movie_title || movie.title}</h4>
-                        <p className={styles.vidGridMeta}>
-                          {movie?.vj_labels?.[0] || 'VJ'} • {item.completed ? 'Completed' : `${pct}% watched`}
-                        </p>
-                      </div>
-                    </div>
+                    <MovieCard 
+                      key={movie.id} 
+                      movie={movie} 
+                      onClick={() => onMovieClick?.(movie)} 
+                    />
                   );
                 })}
               </div>
@@ -254,15 +248,11 @@ export default function UserDashboard({ movies, onMovieClick, onHome }) {
                   {favorites.map((fav, i) => {
                     const movie = movies?.find(m => String(m.id) === fav.movie_id) || fav;
                     return (
-                      <div key={i} className={styles.videoGridItem} onClick={() => onMovieClick?.(movie)}>
-                        <div className={styles.vidImgWrapperBase}>
-                          <img src={fav.artwork_url || movie.artwork_url || undefined} alt={fav.movie_title} />
-                        </div>
-                        <div className={styles.vidGridInfo}>
-                          <h4 className={styles.vidGridTitle}>{fav.movie_title}</h4>
-                          <p className={styles.vidGridMeta}>{movie?.vj_labels?.[0] || 'VJ'}</p>
-                        </div>
-                      </div>
+                      <MovieCard 
+                        key={movie.id} 
+                        movie={movie} 
+                        onClick={() => onMovieClick?.(movie)} 
+                      />
                     );
                   })}
                 </div>

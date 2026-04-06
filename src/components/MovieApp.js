@@ -10,6 +10,7 @@ import UserSettings from './settings/UserSettings';
 import AdminPanel from './admin/AdminPanel';
 import AuthModal from './auth/AuthModal';
 import ConfirmModal from './common/ConfirmModal';
+import { MovieCard } from './common/MovieCard';
 import styles from './MovieApp.module.css';
 
 // ─── Category ID mapping ───
@@ -790,7 +791,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                 <div key={m.id} className={styles.sidebarCard} onClick={() => onMovieClick(m)}>
                   <div className={styles.sidebarThumb}>
                     <img src={m.artwork_url || null} alt={m.title} loading="lazy" />
-                    <div className={styles.sidebarDuration}>{fakeDuration(m.id)}</div>
+                <div className={styles.sidebarDuration}>{fakeDuration(m.id)}</div>
                   </div>
                   <div className={styles.sidebarInfo}>
                     <p className={styles.sidebarCardTitle}>{m.title}</p>
@@ -807,6 +808,71 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
   );
 }
 
+// ─── Sub-Components ───
+
+function Sidebar({ isOpen, onClose, activeNav, setActiveNav, user, profile, onLogout }) {
+  return (
+    <>
+      <div className={`${styles.sideDrawerOverlay} ${isOpen ? styles.drawerOverlayActive : ''}`} onClick={onClose} />
+      <aside className={`${styles.sideDrawer} ${isOpen ? styles.sideDrawerOpen : ''}`}>
+        <div className={styles.drawerHeader}>
+          <button className={styles.iconBtn} onClick={onClose}><i className="ri-menu-line"></i></button>
+          <div className={styles.brandWrapper} onClick={() => { setActiveNav('home'); onClose(); }}>
+            <img src="/logo-full.png" alt="LugaBox" className={styles.navIcon} />
+            <span className={styles.brandText}>LugaBox</span>
+          </div>
+        </div>
+        <div className={styles.drawerLinks}>
+          <button className={`${styles.drawerLink} ${activeNav === 'home' ? styles.drawerLinkActive : ''}`} onClick={() => setActiveNav('home')}>
+            <i className={activeNav === 'home' ? "ri-home-fill" : "ri-home-line"}></i>
+            <span>Home</span>
+          </button>
+          <button className={`${styles.drawerLink} ${activeNav === 'movies' ? styles.drawerLinkActive : ''}`} onClick={() => setActiveNav('movies')}>
+            <i className={activeNav === 'movies' ? "ri-film-fill" : "ri-film-line"}></i>
+            <span>Movies</span>
+          </button>
+          <button className={`${styles.drawerLink} ${activeNav === 'series' ? styles.drawerLinkActive : ''}`} onClick={() => setActiveNav('series')}>
+            <i className={activeNav === 'series' ? "ri-tv-fill" : "ri-tv-line"}></i>
+            <span>Series</span>
+          </button>
+          <button className={`${styles.drawerLink} ${activeNav === 'mylist' ? styles.drawerLinkActive : ''}`} onClick={() => setActiveNav('mylist')}>
+            <i className={activeNav === 'mylist' ? "ri-bookmark-fill" : "ri-bookmark-line"}></i>
+            <span>My List</span>
+          </button>
+          
+          <hr className={styles.drawerSeparator} />
+          
+          {user ? (
+            <>
+              <button className={styles.drawerLink} onClick={() => setActiveNav('dashboard')}>
+                <i className="ri-user-settings-line"></i>
+                <span>Account</span>
+              </button>
+              {profile?.role === 'admin' && (
+                <button className={styles.drawerLink} onClick={() => setActiveNav('admin')}>
+                  <i className="ri-shield-user-line"></i>
+                  <span>Admin Panel</span>
+                </button>
+              )}
+              <button className={`${styles.drawerLink} ${styles.signOutBtn}`} onClick={onLogout}>
+                <i className="ri-logout-box-r-line"></i>
+                <span>Sign Out</span>
+              </button>
+            </>
+          ) : (
+            <button className={styles.drawerLink} onClick={() => { setActiveNav('auth'); onClose(); }}>
+              <i className="ri-login-box-line"></i>
+              <span>Sign In / Sign Up</span>
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+}
+
+// End of Sidebar
+
 // ═══════════════════════════════════════
 //  Regular Movie Row
 // ═══════════════════════════════════════
@@ -815,8 +881,10 @@ function MovieRow({ title, icon, movies, onMovieClick, onExplore }) {
   const scroll = (dir) => {
     const el = rowRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir === 'right' ? el.clientWidth * 0.8 : -(el.clientWidth * 0.8), behavior: 'smooth' });
+    el.scrollBy({ left: dir === 'right' ? 800 : -800, behavior: 'smooth' });
   };
+
+  if (!movies || movies.length === 0) return null;
 
   return (
     <div className={styles.rowSection}>
@@ -829,39 +897,9 @@ function MovieRow({ title, icon, movies, onMovieClick, onExplore }) {
           <i className="ri-arrow-left-s-line"></i>
         </button>
         <div className={styles.rowSlider} ref={rowRef}>
-          {movies.map(movie => {
-             const genres = movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean).slice(0,2) || [];
-             return (
-              <div key={movie.id} className={styles.movieCard} onClick={() => onMovieClick(movie)}>
-                <div className={styles.movieCardImg}>
-                  <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
-                  {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
-                  <div className={styles.movieMetaTop}>
-                    <span className={styles.ratingBadge}><i className="ri-star-fill"></i> {movie.rating || '8.5'}</span>
-                    <span className={styles.qualityBadge}>4K</span>
-                  </div>
-                  <div className={styles.moviePlayBtn}>
-                    <div className={styles.playIconWrap}><i className="ri-play-fill"></i></div>
-                  </div>
-                  <div className={styles.movieHoverPanel}>
-                     <span className={styles.movieHoverTitle}>{movie.title}</span>
-                     <div className={styles.movieHoverTags}>
-                        <span className={styles.hoverTag}>{movie.vj_labels?.[0] || 'VJ'}</span>
-                        {genres.map(g => <span key={g} className={styles.hoverTag}>{g}</span>)}
-                     </div>
-                     <div className={styles.movieHoverMeta}>
-                        <span>{movie.upload_date?.substring(0,4) || '2025'}</span>
-                        <span>{(movie.views || 0)} views</span>
-                     </div>
-                  </div>
-                </div>
-                <div className={styles.movieCardStaticInfo}>
-                  <p className={styles.movieCardTitle}>{movie.title}</p>
-                  <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'Translated'} • {genres.join(', ') || 'Action'}</p>
-                </div>
-              </div>
-            )
-          })}
+          {movies.map(movie => (
+            <MovieCard key={movie.id} movie={movie} onClick={() => onMovieClick(movie)} />
+          ))}
         </div>
         <button className={`${styles.rowArrow} ${styles.arrowRight}`} onClick={() => scroll('right')}>
           <i className="ri-arrow-right-s-line"></i>
@@ -871,13 +909,14 @@ function MovieRow({ title, icon, movies, onMovieClick, onExplore }) {
   );
 }
 
+
 // ─── Top 10 Trending Row ───
 function Top10Row({ movies, onMovieClick }) {
   const rowRef = useRef(null);
   const scroll = (dir) => {
     const el = rowRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir === 'right' ? el.clientWidth * 0.8 : -(el.clientWidth * 0.8), behavior: 'smooth' });
+    el.scrollBy({ left: dir === 'right' ? 800 : -800, behavior: 'smooth' });
   };
   const top10 = [...movies].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 10);
 
@@ -891,32 +930,15 @@ function Top10Row({ movies, onMovieClick }) {
           <i className="ri-arrow-left-s-line"></i>
         </button>
         <div className={styles.rowSlider} ref={rowRef}>
-          {top10.map((movie, index) => {
-             const genres = movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean).slice(0,2) || [];
-             return (
-              <div key={movie.id} className={styles.movieCard} style={{ marginLeft: index === 0 ? '20px' : '0' }} onClick={() => onMovieClick(movie)}>
-                <span className={styles.top10Number}>{index + 1}</span>
-                <div className={styles.movieCardImg}>
-                  <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
-                  {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
-                  <div className={styles.movieMetaTop}>
-                    <span className={styles.ratingBadge}><i className="ri-star-fill"></i> {movie.rating || '9.0'}</span>
-                    <span className={styles.qualityBadge}>4K</span>
-                  </div>
-                  <div className={styles.moviePlayBtn}>
-                    <div className={styles.playIconWrap}><i className="ri-play-fill"></i></div>
-                  </div>
-                  <div className={styles.movieHoverPanel}>
-                     <span className={styles.movieHoverTitle}>{movie.title}</span>
-                     <div className={styles.movieHoverTags}>
-                        <span className={styles.hoverTag}>{movie.vj_labels?.[0] || 'VJ'}</span>
-                        {genres.map(g => <span key={g} className={styles.hoverTag}>{g}</span>)}
-                     </div>
-                  </div>
-                </div>
-              </div>
-            )
-          })}
+          {top10.map((movie, index) => (
+            <MovieCard 
+              key={movie.id} 
+              movie={movie} 
+              onClick={() => onMovieClick(movie)} 
+              isTop10={true} 
+              index={index} 
+            />
+          ))}
         </div>
         <button className={`${styles.rowArrow} ${styles.arrowRight}`} onClick={() => scroll('right')}>
           <i className="ri-arrow-right-s-line"></i>
@@ -925,6 +947,7 @@ function Top10Row({ movies, onMovieClick }) {
     </div>
   );
 }
+
 
 // ═══════════════════════════════════════
 //  Loading Skeleton
@@ -1146,7 +1169,7 @@ export default function MovieApp({ movies, initialWatchId = null }) {
         <div className={styles.drawerHeader}>
           <button className={styles.iconBtn} onClick={() => setDrawerOpen(false)}><i className="ri-menu-line"></i></button>
           <div className={styles.brandWrapper} onClick={() => { setActiveNav('home'); setDrawerOpen(false); }}>
-            <img src="/icon.png" alt="Icon" className={styles.navIcon} />
+            <i className="ri-play-circle-fill" style={{ color: '#3ea6ff', fontSize: '28px' }}></i>
             <span className={styles.brandText}>LugaBox</span>
           </div>
         </div>
@@ -1205,7 +1228,7 @@ export default function MovieApp({ movies, initialWatchId = null }) {
         <div className={styles.navLeft}>
           <button className={styles.iconBtn} onClick={() => setDrawerOpen(true)}><i className="ri-menu-line"></i></button>
           <div className={styles.brandWrapper} onClick={() => { setActiveNav('home'); setSearchTerm(''); setSelectedMovie(null); }}>
-            <img src="/icon.png" alt="Icon" className={styles.navIcon} />
+            <i className="ri-play-circle-fill" style={{ color: '#3ea6ff', fontSize: '28px' }}></i>
             <span className={styles.brandText}>LugaBox</span>
           </div>
         </div>
@@ -1357,25 +1380,11 @@ export default function MovieApp({ movies, initialWatchId = null }) {
       ) : activeNav === 'movies' ? (
          <div className={styles.filteredSection}>
             <div className={styles.rowHeader}><h3 className={styles.rowTitle}><i className="ri-movie-2-line"></i> All Movies ({allGroupedMovies.length})</h3></div>
-            <div className={styles.gridView}>
-               {allGroupedMovies.map(movie => (
-                  <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
-                     <div className={styles.movieCardImg}>
-                        <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
-                        {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
-                        <div className={styles.movieMetaTop}>
-                           <span className={styles.ratingBadge}><i className="ri-star-fill"></i> {movie.rating || '8.5'}</span>
-                           <span className={styles.qualityBadge}>4K</span>
-                        </div>
-                        <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
-                     </div>
-                     <div className={styles.movieCardStaticInfo}>
-                        <p className={styles.movieCardTitle}>{movie.title}</p>
-                        <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'VJ'}</p>
-                     </div>
-                  </div>
-               ))}
-            </div>
+             <div className={styles.gridView}>
+                {allGroupedMovies.map(movie => (
+                   <MovieCard key={movie.id} movie={movie} onClick={() => setSelectedMovie(movie)} />
+                ))}
+             </div>
          </div>
       ) : activeNav === 'series' ? (
          <div className={styles.filteredSection}>
@@ -1385,17 +1394,7 @@ export default function MovieApp({ movies, initialWatchId = null }) {
             ) : (
                <div className={styles.gridView}>
                   {filteredByNav.map(movie => (
-                     <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
-                        <div className={styles.movieCardImg}>
-                           <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
-                           {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
-                           <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
-                        </div>
-                        <div className={styles.movieCardStaticInfo}>
-                           <p className={styles.movieCardTitle}>{movie.title}</p>
-                           <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'VJ'}</p>
-                        </div>
-                     </div>
+                     <MovieCard key={movie.id} movie={movie} onClick={() => setSelectedMovie(movie)} />
                   ))}
                </div>
             )}
@@ -1412,17 +1411,7 @@ export default function MovieApp({ movies, initialWatchId = null }) {
             ) : (
                <div className={styles.gridView}>
                   {groupMoviesBySeries(myList).map(movie => (
-                     <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
-                        <div className={styles.movieCardImg}>
-                           <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
-                           {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
-                           <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
-                        </div>
-                        <div className={styles.movieCardStaticInfo}>
-                           <p className={styles.movieCardTitle}>{movie.title}</p>
-                           <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'VJ'}</p>
-                        </div>
-                     </div>
+                     <MovieCard key={movie.id} movie={movie} onClick={() => setSelectedMovie(movie)} />
                   ))}
                </div>
             )}
@@ -1443,17 +1432,7 @@ export default function MovieApp({ movies, initialWatchId = null }) {
             ) : (
                <div className={styles.gridView}>
                   {searchResults.map(movie => (
-                     <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
-                        <div className={styles.movieCardImg}>
-                           <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
-                           {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
-                           <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
-                        </div>
-                        <div className={styles.movieCardStaticInfo}>
-                           <p className={styles.movieCardTitle}>{movie.title}</p>
-                           <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'VJ'}</p>
-                        </div>
-                     </div>
+                     <MovieCard key={movie.id} movie={movie} onClick={() => setSelectedMovie(movie)} />
                   ))}
                </div>
             )}
@@ -1464,8 +1443,8 @@ export default function MovieApp({ movies, initialWatchId = null }) {
       <footer className={styles.footer}>
          <div className={styles.footerGrid}>
             <div className={styles.footerCol}>
-               <div className={styles.brandWrapper}>
-                  <img src="/icon.png" alt="Icon" className={styles.navIcon} />
+               <div className={styles.brandWrapper} onClick={() => { setActiveNav('home'); window.scrollTo({top:0}); }}>
+                  <i className="ri-play-circle-fill" style={{ color: '#3ea6ff', fontSize: '28px' }}></i>
                   <span className={styles.brandText}>LugaBox</span>
                </div>
                <p>Experience the most premium translated cinematic content. Immerse yourself in stories with unmatched quality and depth.</p>

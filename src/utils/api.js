@@ -296,6 +296,30 @@ export async function getMovies() {
 
     let finalMovies = Array.from(uniqueMoviesMap.values());
 
+    // --- RESILIENCE FALLBACK ---
+    // If external APIs failed or returned zero movies, attempt to load from local cache
+    if (finalMovies.length === 0) {
+      console.log("External APIs returned no data. Attempting local Supabase fallback...");
+      try {
+        const { data: cachedMovies, error: dbError } = await supabase
+          .from('movies')
+          .select('*')
+          .order('views', { ascending: false });
+        
+        if (!dbError && cachedMovies && cachedMovies.length > 0) {
+          finalMovies = cachedMovies.map(m => ({
+            ...m,
+            vj_labels: m.vj_labels || [],
+            video_sources: m.video_sources || [m.video_url],
+            is_series: !!m.is_series
+          }));
+          console.log(`Loaded ${finalMovies.length} movies from Resilience Layer.`);
+        }
+      } catch (e) {
+        console.warn("Resilience Layer fallback failed:", e);
+      }
+    }
+
     // Sort to make the absolute BEST Megahit index 0 (For Hero selection)
     finalMovies.sort((a, b) => {
        const scoreA = (a.views || 0) + (parseFloat(a.rating || 0) * 100000);
@@ -306,6 +330,13 @@ export async function getMovies() {
     return finalMovies;
   } catch (error) {
     console.error("Error fetching movies:", error);
+    
+    // Final desperate fallback in case of absolute failure
+    try {
+      const { data: cachedMovies } = await supabase.from('movies').select('*').limit(50);
+      if (cachedMovies) return cachedMovies;
+    } catch(e) {}
+    
     return [];
   }
 }

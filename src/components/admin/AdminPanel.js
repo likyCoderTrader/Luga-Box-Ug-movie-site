@@ -382,7 +382,7 @@ export default function AdminPanel({ movies }) {
                        <span style={{ flex: 1, color: '#aaa' }}>{movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean).join(', ') || '—'}</span>
                        <span style={{ width: '80px' }}><i className="ri-star-fill" style={{color: '#f59e0b', fontSize: '12px'}}></i> {movie.rating || '8.5'}</span>
                        <span style={{ width: '80px' }}>{movie.isSeriesGroup ? 'Series' : 'Movie'}</span>
-                       <span style={{ width: '100px', color: '#aaa' }}>Apr 6, 2026</span>
+                       <span style={{ width: '100px', color: '#aaa' }}>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                        <span style={{ width: '100px', display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
                          <button className={styles.tblBtn} title="Details"><i className="ri-pencil-line"></i></button>
                          <button className={styles.tblBtn} title="Analytics"><i className="ri-bar-chart-2-line"></i></button>
