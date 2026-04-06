@@ -48,5 +48,6 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'content', label: 'Content', icon: 'ri-film-line' },
   { id: 'users', label: 'Users', icon: 'ri-group-line' },
   { id: 'apis', label: 'API Sources', icon: 'ri-plug-line' },
+  { id: 'reports', label: 'Reports', icon: 'ri-alert-line' },
   { id: 'settings', label: 'Settings', icon: 'ri-settings-3-line' },
 ];

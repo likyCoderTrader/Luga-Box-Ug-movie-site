@@ -522,7 +522,48 @@ SELECT
 FROM public.user_profiles;
 
 -- ═══════════════════════════════════════
---  13. SEED ADMIN USER
+--  14. MOVIE CACHE (Resilience Layer)
+-- ═══════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS public.movies (
+  id TEXT PRIMARY KEY, -- Using external ID (e.g., su_123, vj_456)
+  title TEXT NOT NULL,
+  description TEXT,
+  artwork_url TEXT,
+  video_url TEXT,
+  video_sources JSONB DEFAULT '[]',
+  category_ids TEXT[] DEFAULT '{}',
+  vj_labels TEXT[] DEFAULT '{}',
+  rating TEXT DEFAULT '8.0',
+  views BIGINT DEFAULT 0,
+  type TEXT DEFAULT 'movie',
+  upload_date TIMESTAMPTZ,
+  is_popular BOOLEAN DEFAULT false,
+  is_series BOOLEAN DEFAULT false,
+  is_recent BOOLEAN DEFAULT false,
+  is_random BOOLEAN DEFAULT false,
+  last_synced_at TIMESTAMPTZ DEFAULT now(),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+ALTER TABLE public.movies ENABLE ROW LEVEL SECURITY;
+
+-- Everyone can read movies
+CREATE POLICY "Anyone can view movies"
+  ON public.movies FOR SELECT
+  USING (true);
+
+-- Only admins/system can manage movies
+CREATE POLICY "Admins can manage movies"
+  ON public.movies FOR ALL
+  USING (is_admin());
+
+CREATE INDEX idx_movies_popular ON public.movies(is_popular) WHERE is_popular = true;
+CREATE INDEX idx_movies_recent ON public.movies(upload_date DESC);
+CREATE INDEX idx_movies_type ON public.movies(type);
+
+-- ═══════════════════════════════════════
+--  15. SEED ADMIN USER
 -- ═══════════════════════════════════════
 
 -- This script safely inserts the user into auth.users.

@@ -450,3 +450,51 @@
 .healthGood { color: #10b981; }
 .healthWarning { color: #f59e0b; }
 .healthBad { color: #ef4444; }
+
+/* ─── Status Badges ─── */
+.statusBadge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.badgePending { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
+.badgeResolved { background: rgba(16, 185, 129, 0.1); color: #10b981; }
+.badgeDismissed { background: rgba(100, 116, 139, 0.1); color: #94a3b8; }
+
+/* ─── Buttons ─── */
+.tblBtnPrimary {
+  background: #3ea6ff;
+  color: #0f0f0f;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.tblBtnPrimary:hover { opacity: 0.9; }
+
+.tblBtnDanger {
+  background: transparent;
+  border: 1px solid #ef4444;
+  color: #ef4444;
+  padding: 5px 11px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tblBtnDanger:hover { background: rgba(239, 68, 68, 0.1); }
+
+.emptyTable {
+  padding: 40px;
+  text-align: center;
+  color: #555;
+  font-size: 14px;
+}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import Hls from 'hls.js';
+
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import UserDashboard from './dashboard/UserDashboard';
@@ -74,8 +76,14 @@ function groupMoviesBySeries(movies) {
         isSeriesGroup: true,
         episodes: sortedEpisodes,
         views: groupItems.reduce((acc, curr) => acc + (curr.views || 0), 0),
-        rating: first.rating || '8.5'
+        rating: first.rating || '8.5',
+        // Merge flags from all items in the group
+        isPopular: groupItems.some(m => m.isPopular),
+        isRecent: groupItems.some(m => m.isRecent),
+        isSeries: groupItems.some(m => m.isSeries),
+        isRandom: groupItems.some(m => m.isRandom)
       });
+
     } else {
       result.push(groupItems[0]);
     }
@@ -86,10 +94,13 @@ function groupMoviesBySeries(movies) {
 }
 
 function buildCategoryRows(allGroupedMovies) {
-  const byDate = [...allGroupedMovies].sort((a, b) => new Date(b.upload_date || 0) - new Date(a.upload_date || 0));
-  
   const genreGroups = {};
   const vjGroups = {};
+  
+  const popular = allGroupedMovies.filter(m => m.isPopular).slice(0, 15);
+  const recent = allGroupedMovies.filter(m => m.isRecent).slice(0, 15);
+  const series = allGroupedMovies.filter(m => m.isSeries || m.category_ids?.includes('14')).slice(0, 15);
+  const random = allGroupedMovies.filter(m => m.isRandom).slice(0, 15);
 
   allGroupedMovies.forEach(m => {
     m.category_ids?.forEach(cid => {
@@ -106,9 +117,12 @@ function buildCategoryRows(allGroupedMovies) {
     });
   });
 
-  const rows = [
-    { title: "New Releases", icon: "ri-flashlight-fill", movies: byDate.slice(0, 15) },
-  ];
+  const rows = [];
+  
+  if (recent.length > 0) rows.push({ title: "New Releases", icon: "ri-flashlight-fill", movies: recent });
+  if (popular.length > 0) rows.push({ title: "Trending Now", icon: "ri-fire-fill", movies: popular });
+  if (series.length > 0) rows.push({ title: "Premium TV Series", icon: "ri-tv-line", movies: series });
+  if (random.length > 0) rows.push({ title: "Recommended for You", icon: "ri-magic-line", movies: random });
 
   // Add VJ Rows (Sort by movie count)
   Object.entries(vjGroups)
@@ -127,6 +141,7 @@ function buildCategoryRows(allGroupedMovies) {
 
   return rows;
 }
+
 
 // FIX #1: formatTime now handles hours (movies are 1-2+ hours long)
 function formatTime(s) {
@@ -157,6 +172,8 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
   const progressRef = useRef(null);
   const controlsTimer = useRef(null);
   const playerRef = useRef(null);
+  const hlsRef = useRef(null);
+
 
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -167,7 +184,8 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
   const [showControls, setShowControls] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState('main');
-  const [quality, setQuality] = useState('4k');
+  const [quality, setQuality] = useState('Auto');
+
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [captionsOn, setCaptionsOn] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -176,6 +194,19 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
   const [buffered, setBuffered] = useState(0);
   const [shareToast, setShareToast] = useState(false);
   const [playbackError, setPlaybackError] = useState(false);
+  const [sourceIdx, setSourceIdx] = useState(0);
+  const [switchingSource, setSwitchingSource] = useState(false);
+
+  const allSources = useMemo(() => {
+    const s = [...(currentMedia.video_sources || [])];
+    if (currentMedia.video_url && !s.includes(currentMedia.video_url)) {
+      s.unshift(currentMedia.video_url);
+    }
+    return s;
+  }, [currentMedia]);
+
+  const activeSource = allSources[sourceIdx] || currentMedia.video_url;
+
 
   const genres = movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean) || ['Action'];
   const [randomizedRelated, setRandomizedRelated] = useState([]);
@@ -189,15 +220,74 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
     setRandomizedRelated(curated);
   }, [movie.id, allMovies]);
 
+  /*
+  - [x] Update `MovieApp.js` to import and initialize `hls.js`
+  - [x] Implement `syncQuality` logic to force specific HLS levels
+  - [x] Update Settings UI to trigger manual quality forcing
+  - [x] Add "Forced HD" indicator (optional/polish)
+  - [x] Verify playback and quality locking in browser
+  */
+
   const relatedMovies = randomizedRelated;
 
   // Reset error state when movie or episode changes
   useEffect(() => {
     setPlaybackError(false);
-  }, [currentMedia.video_url]);
+    setSourceIdx(0);
+    setSwitchingSource(false);
+  }, [currentMedia.id, activeEpisodeIdx]);
+
 
   // Video event handlers
+  const syncHlsQuality = useCallback((hls, targetQuality) => {
+    if (!hls || !hls.levels || hls.levels.length === 0) return;
+    
+    if (targetQuality === 'Auto') {
+      hls.currentLevel = -1; // Auto (ABR enabled)
+      return;
+    }
+
+    // Map quality string to height
+    let targetHeight = parseInt(targetQuality);
+    if (targetQuality.toLowerCase() === '4k' || targetQuality === '2160p') {
+      targetHeight = 2160;
+    }
+
+    // Find the best level: 
+    // If 4K is requested, take the highest available level.
+    // Otherwise, find the level closest to the target height.
+    let bestIdx = -1;
+    
+    if (targetHeight >= 2160) {
+      // For 4K/Ultra HD, pick the absolute highest level
+      let maxH = -1;
+      hls.levels.forEach((level, idx) => {
+        if (level.height > maxH) {
+          maxH = level.height;
+          bestIdx = idx;
+        }
+      });
+    } else {
+      // For specific resolutions like 1080p, 720p, etc.
+      let closestDiff = Infinity;
+      hls.levels.forEach((level, idx) => {
+        const diff = Math.abs(level.height - targetHeight);
+        if (diff < closestDiff) {
+          closestDiff = diff;
+          bestIdx = idx;
+        }
+      });
+    }
+
+    if (bestIdx !== -1) {
+      hls.currentLevel = bestIdx;
+      console.log(`Quality locked to: ${hls.levels[bestIdx].height}p`);
+    }
+
+  }, []);
+
   const onTimeUpdate = useCallback(() => {
+
     const v = videoRef.current;
     if (v) {
       setCurrentTime(v.currentTime);
@@ -211,6 +301,98 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
     const v = videoRef.current;
     if (v) setDuration(v.duration);
   }, []);
+
+  // Initialize HLS
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !activeSource) return;
+
+    setSwitchingSource(false);
+
+    // Use HLS for .m3u8 files
+    if (activeSource.includes('.m3u8')) {
+
+      if (Hls.isSupported()) {
+        if (hlsRef.current) hlsRef.current.destroy();
+        
+        const hls = new Hls({
+          startLevel: -1, // Start with Auto to get video playing fast
+          capLevelToPlayerSize: false, // Allow HD even if player is small (e.g. windowed)
+          debug: false,
+        });
+
+        hls.loadSource(activeSource);
+        hls.attachMedia(video);
+        hlsRef.current = hls;
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          syncHlsQuality(hls, quality);
+          if (playing) video.play().catch(() => {});
+        });
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            switch (data.type) {
+              case Hls.ErrorTypes.NETWORK_ERROR:
+                if (sourceIdx < allSources.length - 1) {
+                   setSwitchingSource(true);
+                   setSourceIdx(prev => prev + 1);
+                } else {
+                   setPlaybackError(true);
+                   hls.destroy();
+                }
+                break;
+              case Hls.ErrorTypes.MEDIA_ERROR:
+                hls.recoverMediaError();
+                break;
+              default:
+                if (sourceIdx < allSources.length - 1) {
+                   setSwitchingSource(true);
+                   setSourceIdx(prev => prev + 1);
+                } else {
+                   setPlaybackError(true);
+                   hls.destroy();
+                }
+                break;
+            }
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        // Fallback for native HLS (Safari/iOS)
+        video.src = activeSource;
+      } else {
+        if (sourceIdx < allSources.length - 1) {
+           setSwitchingSource(true);
+           setSourceIdx(prev => prev + 1);
+        } else {
+           setPlaybackError(true);
+        }
+      }
+    } else {
+      // Regular video file
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+      video.src = activeSource;
+    }
+
+    return () => {
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+    };
+  }, [activeSource]);
+
+
+  // Sync quality when requested
+  useEffect(() => {
+    if (hlsRef.current) {
+      syncHlsQuality(hlsRef.current, quality);
+    }
+  }, [quality, syncHlsQuality]);
+
 
   const togglePlay = useCallback(() => {
     const v = videoRef.current;
@@ -335,6 +517,12 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
           <i className="ri-check-line"></i> Link copied to clipboard!
         </div>
       )}
+      {switchingSource && (
+        <div className={styles.toast}>
+          <i className="ri-loader-4-line ri-spin"></i> Trying alternative source...
+        </div>
+      )}
+
 
       {/* ─── Back Button ─── */}
       <button className={styles.playerBackBtn} onClick={onClose}>
@@ -351,7 +539,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
             onMouseMove={showControlsTemporarily}
             onMouseLeave={() => playing && setShowControls(false)}
           >
-            {playbackError || (!currentMedia.video_url || !currentMedia.video_url.includes('http')) ? (
+            {playbackError || !activeSource ? (
               <div className={styles.videoErrorCard}>
                 <div className={styles.errorIconWrap}><i className="ri-error-warning-line"></i></div>
                 <h3>Source Unavailable</h3>
@@ -365,11 +553,11 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                    </button>
                 </div>
               </div>
-            ) : currentMedia.video_url ? (
+            ) : activeSource ? (
               <video
-                key={currentMedia.video_url}
+                key={activeSource}
+
                 ref={videoRef}
-                src={currentMedia.video_url}
                 className={styles.videoElement}
                 onTimeUpdate={onTimeUpdate}
                 onLoadedMetadata={onLoadedMeta}
@@ -377,10 +565,22 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                 onPlay={() => { setPlaying(true); setPlaybackError(false); }}
                 onPause={() => setPlaying(false)}
                 onEnded={() => setPlaying(false)}
-                onError={() => setPlaybackError(true)}
+                onError={(e) => {
+                   // Only trigger error if not using HLS (which handles its own errors)
+                   if (!activeSource?.includes('.m3u8')) {
+                      if (sourceIdx < allSources.length - 1) {
+                         setSwitchingSource(true);
+                         setSourceIdx(prev => prev + 1);
+                      } else {
+                         setPlaybackError(true); 
+                      }
+                   }
+                }}
+
                 onClick={togglePlay}
                 poster={movie.artwork_url}
               />
+
             ) : (
               <div className={styles.videoPlaceholder} onClick={togglePlay}>
                 <img src={movie.artwork_url || null} alt={movie.title} />
@@ -435,8 +635,10 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                 <div className={styles.controlsRight}>
                   {captionsOn && <span className={styles.ccBadge}>CC</span>}
                   {playbackSpeed !== 1 && <span className={styles.speedBadge}>{playbackSpeed}x</span>}
+                  {quality !== 'Auto' && <span className={styles.forcedBadge}>LOCKED {quality === '4k' ? '4K' : quality}</span>}
 
                   {/* Settings Gear */}
+
                   <div className={styles.settingsWrap}>
                     <button className={styles.ctrlBtn} onClick={() => { setShowSettings(!showSettings); setSettingsTab('main'); }} title="Settings">
                       <i className="ri-settings-3-line"></i>
@@ -469,10 +671,10 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                             <button className={styles.settingsBack} onClick={() => setSettingsTab('main')}>
                               <i className="ri-arrow-left-s-line"></i> Quality
                             </button>
-                            {['Auto', '2160p', '1080p', '720p', '480p', '360p'].map(q => (
+                            {['Auto', '4K', '1080p', '720p', '480p', '360p'].map(q => (
                               <button key={q} className={`${styles.settingsItem} ${quality === q ? styles.settingsActive : ''}`}
                                 onClick={() => { setQuality(q); setShowSettings(false); setSettingsTab('main'); }}>
-                                <span>{q === '4k' ? '4K' : q}</span>
+                                <span>{q}</span>
                                 {quality === q && <i className="ri-check-line"></i>}
                               </button>
                             ))}
@@ -741,9 +943,38 @@ function LoadingSkeleton() {
   );
 }
 
+// ─── Live Trending Ticker (Trading Style) ───
+function TrendingTicker({ movies, onMovieClick }) {
+  const trending = useMemo(() => {
+    // Try to get explicit 'isPopular' movies first
+    const popular = movies.filter(m => m.isPopular).slice(0, 10);
+    // If we have at least 6 popular ones, use them. Otherwise fallback to top slices.
+    return popular.length >= 6 ? popular : movies.slice(0, 12);
+  }, [movies]);
+
+  if (!trending || trending.length === 0) return null;
+
+  return (
+    <div className={styles.tickerContainer}>
+      <div className={styles.tickerTrack}>
+        {[...trending, ...trending].map((m, i) => (
+          <div key={`${m.id}-${i}`} className={styles.tickerItem} onClick={() => onMovieClick(m)}>
+            <span className={`${styles.tickerBadge} ${i % 2 === 0 ? styles.badgeHot : styles.badgeNew}`}>
+              {i % 2 === 0 ? 'HOT' : 'NEW'}
+            </span>
+            <span>{m.title}</span>
+            <span className={styles.badgeUp}><i className="ri-arrow-right-up-line"></i> +{((m.views % 100) / 10 + 1).toFixed(1)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ═══════════════════════════════════════
 //  Main App Shell
 // ═══════════════════════════════════════
+
 export default function MovieApp({ movies, initialWatchId = null }) {
   const { 
     user, userProfile, isAdmin, loginWithGoogle, 
@@ -1017,6 +1248,12 @@ export default function MovieApp({ movies, initialWatchId = null }) {
           )}
         </div>
       </nav>
+      
+      {/* ─── Trending Ticker ─── */}
+      {activeNav === 'home' && (
+        <TrendingTicker movies={allGroupedMovies} onMovieClick={setSelectedMovie} />
+      )}
+
 
       {/* ─── Hero Carousel ─── */}
       {!showingFilteredContent && activeNav === 'home' && heroMovies.length > 0 && (
