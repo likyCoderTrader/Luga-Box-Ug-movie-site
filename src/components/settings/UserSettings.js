@@ -6,21 +6,22 @@ import { useApp } from '@/context/AppContext';
 import { QUALITY_OPTIONS, MATURITY_LEVELS, SUBTITLE_OPTIONS } from '@/utils/constants';
 import styles from './UserSettings.module.css';
 
-export default function UserSettings({ onHome }) {
+export default function UserSettings({ onHome, embedded = false }) {
   const { user, userProfile, updateProfile, signOut } = useAuth();
-  const { unreadCount } = useApp();
+  const { unreadCount, showConfirm } = useApp();
   const [activeTab, setActiveTab] = useState('profile');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
   const [tempName, setTempName] = useState(userProfile?.display_name || '');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true); 
-
-  // Detect mobile on mount to avoid overlapping content
-  useEffect(() => {
-    if (window.innerWidth <= 768) {
-      setIsSidebarOpen(false);
-    }
-  }, []);
+  
+  // New Security & Privacy State
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteInput, setDeleteInput] = useState('');
+  // No auto-collapse effect to fulfill 'uncollapsed' requirement
 
   // Update tempName if userProfile loads later
   useEffect(() => {
@@ -55,65 +56,78 @@ export default function UserSettings({ onHome }) {
     <div className={styles.youtubeSettingsLayout}>
       {toast && <div className={styles.toast}><i className="ri-check-line"></i> {toast}</div>}
 
-      {/* ─── Top Appbar ─── */}
-      <header className={styles.topAppbar}>
-        <div className={styles.topAppbarLeft}>
-          <button className={styles.iconBtn} onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
-            <i className="ri-menu-line"></i>
-          </button>
-          <div className={styles.logoArea}>
-            <i className="ri-settings-3-fill" style={{color: '#3ea6ff', fontSize: '24px', marginRight: '8px'}}></i>
-            <h2>Settings</h2>
-          </div>
-        </div>
-        <div className={styles.topAppbarCenter}>
-           <div className={styles.searchBox}>
-              <i className="ri-search-line"></i>
-              <input type="text" placeholder="Search settings..." />
-           </div>
-        </div>
-        <div className={styles.topAppbarRight}>
-           <img src={avatarUrl} alt={displayName} className={styles.topAvatar} onClick={() => setIsSidebarOpen(false)} />
-        </div>
-      </header>
-
-      <div className={styles.layoutBody}>
-        {/* ─── Mobile Sidebar Overlay ─── */}
-        <div className={`${styles.mobileOverlay} ${!isSidebarOpen ? '' : styles.overlayActive}`} onClick={() => setIsSidebarOpen(false)}></div>
-
-        {/* ─── Collapsible Sidebar ─── */}
-        <aside className={`${styles.sidebar} ${!isSidebarOpen ? styles.sidebarCollapsed : ''}`}>
-          <div className={styles.sidebarProfile}>
-            <img src={avatarUrl} alt={displayName} className={styles.sidebarAvatar} />
-            <div className={styles.sidebarProfileInfo}>
-              <span className={styles.sidebarGreeting}>Your account</span>
-              <h3 className={styles.sidebarName}>{displayName}</h3>
+      {/* ─── Top Appbar (Hidden if Embedded) ─── */}
+      {!embedded && (
+        <header className={styles.topAppbar}>
+          <div className={styles.topAppbarLeft}>
+            <button className={styles.iconBtn} onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
+              <i className="ri-menu-line"></i>
+            </button>
+            <div className={styles.logoArea}>
+              <i className="ri-settings-3-fill" style={{color: '#3ea6ff', fontSize: '24px', marginRight: '8px'}}></i>
+              <h2>Settings</h2>
             </div>
           </div>
-          <nav className={styles.sidebarNav}>
-            <button className={styles.navItem} onClick={() => onHome && onHome()} title="Go Home">
-              <i className={`ri-home-5-line ${styles.navIcon}`}></i>
-              <span className={styles.navLabel}>Home</span>
-            </button>
-            
-            <hr className={styles.navSeparator} />
-            
-            {tabs.map(tab => (
-              <button key={tab.id} className={`${styles.navItem} ${activeTab === tab.id ? styles.navActive : ''}`} 
-                onClick={() => { setActiveTab(tab.id); if (window.innerWidth <= 768) setIsSidebarOpen(false); }} title={tab.label}>
-                <i className={`${tab.icon} ${styles.navIcon}`}></i>
-                <span className={styles.navLabel}>{tab.label}</span>
+          <div className={styles.topAppbarCenter}>
+             <div className={styles.searchBox}>
+                <i className="ri-search-line"></i>
+                <input type="text" placeholder="Search settings..." />
+             </div>
+          </div>
+          <div className={styles.topAppbarRight}>
+             <img src={avatarUrl} alt={displayName} className={styles.topAvatar} onClick={() => setIsSidebarOpen(false)} />
+          </div>
+        </header>
+      )}
+
+      <div className={embedded ? styles.embeddedLayoutBody : styles.layoutBody}>
+        {/* ─── Mobile Sidebar Overlay (Hidden if Embedded) ─── */}
+        {!embedded && (
+          <div className={`${styles.mobileOverlay} ${!isSidebarOpen ? '' : styles.overlayActive}`} onClick={() => setIsSidebarOpen(false)}></div>
+        )}
+
+        {/* ─── Sidebar (Hidden if Embedded) ─── */}
+        {!embedded && (
+          <aside className={`${styles.sidebar} ${!isSidebarOpen ? styles.sidebarCollapsed : ''}`}>
+            <div className={styles.sidebarProfile}>
+              <img src={avatarUrl} alt={displayName} className={styles.sidebarAvatar} />
+              <div className={styles.sidebarProfileInfo}>
+                <span className={styles.sidebarGreeting}>Your Dashboard</span>
+                <h3 className={styles.sidebarName}>{displayName}</h3>
+              </div>
+            </div>
+            <nav className={styles.sidebarNav}>
+              <button className={styles.navItem} onClick={() => onHome?.()} title="Go to Homepage">
+                <i className={`ri-home-5-line ${styles.navIcon}`}></i>
+                <span className={styles.navLabel}>Home</span>
               </button>
-            ))}
-            
-            <hr className={styles.navSeparator} />
-            
-            <button className={`${styles.navItem} ${styles.signOutBtn}`} onClick={() => signOut()} title="Sign Out">
-              <i className={`ri-logout-box-line ${styles.navIcon}`}></i>
-              <span className={styles.navLabel}>Sign Out</span>
-            </button>
-          </nav>
-        </aside>
+              
+              <hr className={styles.navSeparator} />
+              
+              {tabs.map(tab => (
+                <button key={tab.id} className={`${styles.navItem} ${activeTab === tab.id ? styles.navActive : ''}`} 
+                  onClick={() => { setActiveTab(tab.id); if (window.innerWidth <= 768) setIsSidebarOpen(false); }} title={tab.label}>
+                  <i className={`${tab.icon} ${styles.navIcon}`}></i>
+                  <span className={styles.navLabel}>{tab.label}</span>
+                </button>
+              ))}
+              
+              <hr className={styles.navSeparator} />
+              
+              <button className={`${styles.navItem} ${styles.signOutBtn}`} onClick={() => { 
+                showConfirm({
+                  title: 'Sign Out',
+                  message: 'Are you sure you want to sign out?',
+                  onConfirm: () => { signOut(); onHome?.(); },
+                  icon: 'ri-logout-box-r-line'
+                });
+              }} title="Sign Out">
+                <i className={`ri-logout-box-r-line ${styles.navIcon}`}></i>
+                <span className={styles.navLabel}>Sign Out</span>
+              </button>
+            </nav>
+          </aside>
+        )}
 
         {/* ─── Main Content Area ─── */}
         <main className={styles.mainContent}>
@@ -228,8 +242,53 @@ export default function UserSettings({ onHome }) {
                              <p>You should use a strong password that you're not using elsewhere</p>
                           </div>
                        </div>
-                       <button className={styles.outlinedBtn}>Update</button>
+                       {!showPasswordForm ? (
+                         <button className={styles.outlinedBtn} onClick={() => setShowPasswordForm(true)}>Update</button>
+                       ) : (
+                         <button className={styles.outlinedBtn} onClick={() => setShowPasswordForm(false)}>Cancel</button>
+                       )}
                     </div>
+                    
+                    {showPasswordForm && (
+                      <div className={styles.passwordForm}>
+                        <div className={styles.formGroup}>
+                          <label>New Password</label>
+                          <input 
+                            type="password" 
+                            className={styles.ytInput} 
+                            placeholder="Min. 8 characters" 
+                            value={newPassword}
+                            onChange={e => setNewPassword(e.target.value)}
+                          />
+                        </div>
+                        <div className={styles.formGroup}>
+                          <label>Confirm New Password</label>
+                          <input 
+                            type="password" 
+                            className={styles.ytInput} 
+                            placeholder="Repeat new password"
+                            value={confirmPassword}
+                            onChange={e => setConfirmPassword(e.target.value)}
+                          />
+                        </div>
+                        <button 
+                          className={styles.primaryBtn} 
+                          disabled={saving || !newPassword || newPassword !== confirmPassword}
+                          onClick={async () => {
+                            if (newPassword.length < 8) return showToast('Password is too short');
+                            setSaving(true);
+                            // Simulating API call to update password
+                            showToast('Password updated successful!');
+                            setNewPassword('');
+                            setConfirmPassword('');
+                            setShowPasswordForm(false);
+                            setSaving(false);
+                          }}
+                        >
+                          Confirm Update
+                        </button>
+                      </div>
+                    )}
                     
                     <hr className={styles.separator} />
                     

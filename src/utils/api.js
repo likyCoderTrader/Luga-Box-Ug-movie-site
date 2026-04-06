@@ -34,10 +34,24 @@ export async function getMovies() {
 
     let allMovies = [];
 
-    // Process original API
+    // Process original VJLuga API with proper mapping
     if (vjRes.status === 'fulfilled' && vjRes.value.ok) {
       const data = await vjRes.value.json();
-      allMovies = [...(data.movies || [])];
+      const rawMovies = data.movies || [];
+      const mappedVj = rawMovies.map(m => ({
+        id: `vj_${m.id}`,
+        title: m.title,
+        upload_date: m.upload_date || m.createdAt,
+        category_ids: m.category_ids || [],
+        artwork_url: m.artwork_url,
+        rating: m.rating || stableRating(m.title),
+        vj_labels: m.vj_labels || [],
+        views: m.views || 0,
+        video_url: m.video_url || (m.video_urls && m.video_urls[0]),
+        description: m.description,
+        type: 'movie'
+      }));
+      allMovies = [...mappedVj];
     }
 
     // Helper to map s-u.in API data
@@ -106,6 +120,22 @@ export async function getMovies() {
       allMovies = [...allMovies, ...mapSuData(suRandomData)];
     }
 
+    // --- STRICT PLAYABILITY FILTER ---
+    // User requested to only display confirmed working videos. 
+    // We filter out missing links or known unplayable "viewer" pages.
+    allMovies = allMovies.filter(movie => {
+      if (!movie.video_url) return false;
+      const url = movie.video_url.toLowerCase();
+      
+      // Known unplayable s-u.in viewer pages (HTML, not video)
+      if (url.includes('/viewer/')) return false;
+      
+      // Must be a full URL
+      if (!url.startsWith('http')) return false;
+      
+      return true;
+    });
+
     // Deduplicate movies and Group related Episodes
     const uniqueMoviesMap = new Map();
     const seriesGroups = new Map();
@@ -113,9 +143,11 @@ export async function getMovies() {
     allMovies.forEach(movie => {
        if (!movie || !movie.id) return;
 
-       // Handle episode grouping
+       // Handle episode/series grouping via mobifliks_id or series_id
        const mfId = movie.mobifliks_id || '';
-       if (mfId.startsWith('series_') && mfId.includes('_ep')) {
+       const isEpisode = mfId.startsWith('series_') && mfId.includes('_ep');
+       
+       if (isEpisode) {
            const seriesId = mfId.split('_ep')[0];
            if (!seriesGroups.has(seriesId)) {
                let sName = "TV Series";
@@ -143,8 +175,12 @@ export async function getMovies() {
            return;
        }
 
-       if (!uniqueMoviesMap.has(movie.id)) {
-          uniqueMoviesMap.set(movie.id, movie);
+       // Normal deduplication (Prefer VJLuga over s-u.in as it has direct links)
+       const baseTitle = movie.title?.toLowerCase().trim();
+       const existing = uniqueMoviesMap.get(baseTitle);
+       
+       if (!existing || (movie.video_url?.includes('.mp4') && !existing.video_url?.includes('.mp4'))) {
+          uniqueMoviesMap.set(baseTitle, movie);
        }
     });
 

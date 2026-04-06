@@ -2,12 +2,15 @@
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useApp } from '@/context/AppContext';
 import { supabase } from '@/utils/supabase';
 import { ADMIN_NAV_ITEMS, CATEGORY_MAP } from '@/utils/constants';
+import { useRouter } from 'next/navigation';
 import styles from './AdminPanel.module.css';
 
 export default function AdminPanel({ movies }) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, loading, signOut } = useAuth();
+  const { showConfirm } = useApp();
   const [activeSection, setActiveSection] = useState('overview');
   const [users, setUsers] = useState([]);
   const [reports, setReports] = useState([]); const [stats, setStats] = useState(null); const [systemHealth, setSystemHealth] = useState({ db: "connected", api: "online" });
@@ -17,8 +20,16 @@ export default function AdminPanel({ movies }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [toast, setToast] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+  const router = useRouter();
+
+  // 🛡️ Strict Route Protection & Branding
+  useEffect(() => {
+    document.title = "LugaBox | Platform Console";
+    if (!loading && !isAdmin) {
+      router.push('/');
+    }
+  }, [isAdmin, loading, router]);
 
   // Fetch admin data
   const loadAdminData = useCallback(async () => {
@@ -87,8 +98,8 @@ export default function AdminPanel({ movies }) {
     return (
       <div className={styles.accessDenied}>
         <i className="ri-shield-keyhole-line"></i>
-        <h2>Access Denied</h2>
-        <p>You don't have administrator privileges.</p>
+        <h2>Authenticating Interface...</h2>
+        <p>Verifying administrative credentials. Redirecting to home if unauthorized.</p>
       </div>
     );
   }
@@ -100,42 +111,81 @@ export default function AdminPanel({ movies }) {
       {/* ─── Top Appbar ─── */}
       <header className={styles.topAppbar}>
         <div className={styles.topAppbarLeft}>
-          <button className={styles.iconBtn} onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
+          <button className={styles.iconBtn} onClick={() => setIsSidebarOpen(!isSidebarOpen)} title="Menu">
             <i className="ri-menu-line"></i>
           </button>
-          <div className={styles.logoArea}>
-            <i className="ri-shield-star-fill" style={{color: '#a78bfa', fontSize: '24px', marginRight: '8px'}}></i>
-            <h2>Admin<span style={{fontWeight: 300, color: '#aaaaaa'}}>Panel</span></h2>
+          <div className={styles.logoArea} onClick={() => router.push('/')}>
+            <i className="ri-youtube-fill" style={{color: '#ff4e4e', fontSize: '28px'}}></i>
+            <h2>Studio</h2>
           </div>
         </div>
         <div className={styles.topAppbarCenter}>
            <div className={styles.searchBox}>
               <i className="ri-search-line"></i>
-              <input type="text" placeholder="Search resources..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+              <input type="text" placeholder="Search" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
            </div>
         </div>
         <div className={styles.topAppbarRight}>
+           <div className={styles.systemStatusHub}>
+              <span className={styles.statusDot}></span>
+              <span className={styles.statusText}>Online</span>
+           </div>
+           <button className={styles.iconBtn} title="View Site" onClick={() => router.push('/')}>
+              <i className="ri-external-link-line"></i>
+           </button>
            <div className={styles.adminInfoWrap}>
-              <img src={user?.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=Admin&background=7c3aed&color=fff`} alt="Admin" className={styles.topAvatar} onClick={() => setIsSidebarOpen(false)} />
+              <img src={user?.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=Admin&background=1e1e1e&color=fff`} alt="Admin" className={styles.topAvatar} />
            </div>
         </div>
       </header>
 
       <div className={styles.layoutBody}>
         {/* ─── Mobile Sidebar Overlay ─── */}
-        <div className={`${styles.mobileOverlay} ${!isSidebarOpen ? '' : styles.overlayActive}`} onClick={() => setIsSidebarOpen(false)}></div>
+        <div 
+          className={`${styles.mobileOverlay} ${isSidebarOpen ? styles.overlayActive : ''}`} 
+          onClick={() => setIsSidebarOpen(false)}
+        ></div>
 
-        {/* ─── Collapsible Sidebar ─── */}
-        <aside className={`${styles.sidebar} ${!isSidebarOpen ? styles.sidebarCollapsed : ''}`}>
-          <nav className={styles.sidebarNav}>
+        {/* ─── Sidebar ─── */}
+        <aside className={`${styles.sidebar} ${isSidebarOpen ? '' : styles.sidebarCollapsed}`}>
+          <div className={styles.sidebarNav}>
             {ADMIN_NAV_ITEMS.map(item => (
-              <button key={item.id} className={`${styles.navItem} ${activeSection === item.id ? styles.navActive : ''}`} onClick={() => setActiveSection(item.id)} title={item.label}>
+              <button 
+                key={item.id} 
+                className={`${styles.navItem} ${activeSection === item.id ? styles.navActive : ''}`} 
+                onClick={() => {
+                  setActiveSection(item.id);
+                  if (window.innerWidth <= 1024) setIsSidebarOpen(false);
+                }} 
+                title={!isSidebarOpen ? item.label : ''}
+              >
                 <i className={`${item.icon} ${styles.navIcon}`}></i>
                 <span className={styles.navLabel}>{item.label}</span>
                 {item.id === 'moderation' && pendingReports > 0 && <span className={styles.navBadge}>{pendingReports}</span>}
               </button>
             ))}
-          </nav>
+            
+            <hr className={styles.navSeparator} />
+            
+            <button 
+              className={`${styles.navItem} ${styles.navLogout}`} 
+              onClick={() => {
+                showConfirm({
+                  title: 'Sign Out',
+                  message: 'Are you sure you want to sign out of the Platform Console?',
+                  onConfirm: () => {
+                    signOut();
+                    router.push('/');
+                  },
+                  icon: 'ri-logout-box-r-line'
+                });
+              }}
+              title={!isSidebarOpen ? 'Sign Out' : ''}
+            >
+              <i className={`ri-logout-box-r-line ${styles.navIcon}`}></i>
+              <span className={styles.navLabel}>Sign Out</span>
+            </button>
+          </div>
         </aside>
 
         {/* ─── Main Content ─── */}
@@ -143,7 +193,8 @@ export default function AdminPanel({ movies }) {
           {/* ═══ OVERVIEW ═══ */}
           {activeSection === 'overview' && (
             <div className={styles.sectionFade}>
-              <h1 className={styles.pageTitle}>Operations Dashboard</h1>
+              <h1 className={styles.pageTitle}>Platform Console</h1>
+              <p className={styles.pageSubtitle}>Real-time monitoring and administrative infrastructure control.</p>
               
               <div className={styles.overviewStats}>
                 <div className={styles.ytCardStat}>
@@ -227,16 +278,15 @@ export default function AdminPanel({ movies }) {
               </div>
             </div>
           )}
-
-          {/* ═══ CONTENT MANAGEMENT ═══ */}
           {activeSection === 'content' && (
             <div className={styles.sectionFade}>
               <h1 className={styles.pageTitle}>Channel content</h1>
               
               <div className={styles.tabsRow}>
-                 <div className={styles.tabActive}>Movies</div>
-                 <div className={styles.tabItem}>Series</div>
+                 <div className={styles.tabActive}>Videos</div>
                  <div className={styles.tabItem}>Live</div>
+                 <div className={styles.tabItem}>Posts</div>
+                 <div className={styles.tabItem}>Playlists</div>
               </div>
 
               <div className={styles.ytCard}>
@@ -268,13 +318,13 @@ export default function AdminPanel({ movies }) {
                          </div>
                          <div className={styles.tableVidDetails}>
                            <strong>{movie.title}</strong>
-                           <small>{movie.vj_labels?.[0] || 'VJ'}</small>
+                           <small>Add description</small>
                          </div>
                        </span>
-                       <span style={{ flex: 1, color: '#aaaaaa' }}>{movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean).join(', ') || '—'}</span>
-                       <span style={{ width: '80px' }}><i className="ri-star-fill" style={{color: '#f59e0b'}}></i> {movie.rating || '8.5'}</span>
+                       <span style={{ flex: 1, color: '#aaa' }}>{movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean).join(', ') || '—'}</span>
+                       <span style={{ width: '80px' }}><i className="ri-star-fill" style={{color: '#f59e0b', fontSize: '12px'}}></i> {movie.rating || '8.5'}</span>
                        <span style={{ width: '80px' }}>{movie.isSeriesGroup ? 'Series' : 'Movie'}</span>
-                       <span style={{ width: '100px', color: '#aaaaaa' }}>Apr 5, 2026</span>
+                       <span style={{ width: '100px', color: '#aaa' }}>Apr 6, 2026</span>
                        <span style={{ width: '100px', display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
                          <button className={styles.tblBtn} title="Details"><i className="ri-pencil-line"></i></button>
                          <button className={styles.tblBtn} title="Analytics"><i className="ri-bar-chart-2-line"></i></button>
@@ -295,7 +345,7 @@ export default function AdminPanel({ movies }) {
               <div className={styles.ytCard}>
                  <div className={styles.contentToolbar}>
                     <div className={styles.toolbarLeft}>
-                       <i className="ri-filter-3-line"></i> {totalUsers} Users
+                       <i className="ri-group-line"></i> {totalUsers} Users
                     </div>
                  </div>
                  
@@ -319,7 +369,7 @@ export default function AdminPanel({ movies }) {
                        </span>
                        <span style={{ flex: 1 }}><span className={`${styles.roleBadge} ${u.role === 'admin' ? styles.roleAdmin : u.role === 'moderator' ? styles.roleMod : ''}`}>{u.role}</span></span>
                        <span style={{ flex: 1 }}><span className={styles.statusOnline}>Active</span></span>
-                       <span style={{ flex: 1, color: '#aaaaaa' }}>{u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}</span>
+                       <span style={{ flex: 1, color: '#aaa' }}>{u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}</span>
                        <span style={{ width: '120px', display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
                          <button className={styles.tblBtn} title="Edit Role"><i className="ri-shield-user-line"></i></button>
                          <button className={styles.tblBtn} title="More"><i className="ri-more-2-line"></i></button>
@@ -331,8 +381,6 @@ export default function AdminPanel({ movies }) {
             </div>
           )}
 
-
-
           {/* ═══ API SOURCES ═══ */}
           {activeSection === 'apis' && (
             <div className={styles.sectionFade}>
@@ -343,8 +391,6 @@ export default function AdminPanel({ movies }) {
                   { name: 'VJ Luga', base_url: 'vjluga.com/api', is_active: true, sync_interval: 'hourly', movies_imported: 245, error_count: 0 },
                   { name: 'S-U Popular', base_url: 'api.s-u.in/popular', is_active: true, sync_interval: 'hourly', movies_imported: 180, error_count: 2 },
                   { name: 'S-U Series', base_url: 'api.s-u.in/series', is_active: true, sync_interval: 'hourly', movies_imported: 95, error_count: 0 },
-                  { name: 'S-U Recent', base_url: 'api.s-u.in/recent', is_active: true, sync_interval: 'hourly', movies_imported: 120, error_count: 1 },
-                  { name: 'S-U Random', base_url: 'api.s-u.in/random', is_active: true, sync_interval: 'daily', movies_imported: 60, error_count: 0 },
                 ]).map((api, i) => (
                   <div key={i} className={styles.ytCard}>
                     <div className={styles.ytCardHeader} style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
@@ -355,8 +401,8 @@ export default function AdminPanel({ movies }) {
                        <p className={styles.apiUrl}>{api.base_url}</p>
                        <div className={styles.apiMeta}>
                          <span><i className="ri-time-line"></i> {api.sync_interval}</span>
-                         <span><i className="ri-film-line"></i> {api.movies_imported || 0} imported</span>
-                         <span style={{ color: api.error_count > 0 ? '#ef4444' : '#10b981' }}><i className="ri-bug-line"></i> {api.error_count || 0} errors</span>
+                         <span><i className="ri-film-line"></i> {api.movies_imported || 0}</span>
+                         <span style={{ color: api.error_count > 0 ? '#ef4444' : '#10b981' }}><i className="ri-bug-line"></i> {api.error_count || 0}</span>
                        </div>
                        <div className={styles.apiActions}>
                          <button className={styles.outlinedBtn} onClick={() => showToast(`Syncing ${api.name}...`)}><i className="ri-refresh-line"></i> Sync Now</button>
@@ -372,26 +418,22 @@ export default function AdminPanel({ movies }) {
           {/* ═══ SYSTEM SETTINGS ═══ */}
           {activeSection === 'settings' && (
             <div className={styles.sectionFade}>
-              <h1 className={styles.pageTitle}>System Settings</h1>
+              <h1 className={styles.pageTitle}>Settings</h1>
               
               <div className={styles.ytCard}>
                  <div className={styles.ytCardBody} style={{maxWidth: '800px'}}>
                     <div className={styles.settingGroup}>
-                      <h3>General Defaults</h3>
+                      <h3>General</h3>
                       <div className={styles.settingRow}>
-                         <label>Site Name</label>
+                         <label>Branding Name</label>
                          <input type="text" className={styles.ytInput} defaultValue="LugaBox" />
                       </div>
                       <div className={styles.settingRow}>
-                         <label>Default Quality</label>
-                         <select className={styles.ytInput} defaultValue="auto">
-                            <option value="auto">Auto</option><option value="1080p">1080p</option>
-                         </select>
-                      </div>
-                      <div className={styles.settingRow}>
-                         <label>Theme</label>
-                         <select className={styles.ytInput} defaultValue="dark">
-                            <option value="dark">Dark Theme</option><option value="light">Light Theme</option>
+                         <label>Default Streaming Quality</label>
+                         <select className={styles.ytSelect} defaultValue="auto">
+                            <option value="auto">Auto (Recommended)</option>
+                            <option value="1080p">1080p Full HD</option>
+                            <option value="720p">720p HD</option>
                          </select>
                       </div>
                     </div>
@@ -399,27 +441,25 @@ export default function AdminPanel({ movies }) {
                     <hr className={styles.separator} />
                     
                     <div className={styles.settingGroup}>
-                       <h3>System Actions</h3>
+                       <h3>Channel Status</h3>
                        <div className={styles.settingToggleRow}>
-                          <label>Maintenance Mode</label>
+                          <label>Enable Maintenance Mode</label>
                           <input type="checkbox" />
                        </div>
                        <div className={styles.settingToggleRow}>
-                          <label>Auto-Import Content</label>
+                          <label>Public Visibility</label>
                           <input type="checkbox" defaultChecked />
                        </div>
                     </div>
                     
-                    <div style={{marginTop: '32px'}}>
-                       <button className={styles.primaryBtn} onClick={() => showToast('Settings saved ✓')}>Save</button>
+                    <div style={{marginTop: '32px', display: 'flex', gap: '12px'}}>
+                       <button className={styles.primaryBtn} onClick={() => showToast('Settings updated ✓')}>Save Changes</button>
+                       <button className={styles.outlinedBtn} style={{color: '#aaa'}}>Cancel</button>
                     </div>
                  </div>
               </div>
             </div>
           )}
-
-
-
         </main>
       </div>
     </div>

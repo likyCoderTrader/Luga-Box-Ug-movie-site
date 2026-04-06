@@ -6,6 +6,8 @@ import { useApp } from '@/context/AppContext';
 import UserDashboard from './dashboard/UserDashboard';
 import UserSettings from './settings/UserSettings';
 import AdminPanel from './admin/AdminPanel';
+import AuthModal from './auth/AuthModal';
+import ConfirmModal from './common/ConfirmModal';
 import styles from './MovieApp.module.css';
 
 // ─── Category ID mapping ───
@@ -16,27 +18,113 @@ const CATEGORY_MAP = {
   '14': 'Series', '15': 'Others'
 };
 
-function buildCategoryRows(movies) {
-  const byDate = [...movies].sort((a, b) => new Date(b.upload_date || 0) - new Date(a.upload_date || 0));
-  const genreGroups = {};
+const VJ_LIST = [
+  { name: 'VJ Junior', color: 'linear-gradient(135deg, #FF0080, #7928CA)' },
+  { name: 'VJ Jingo', color: 'linear-gradient(135deg, #0070f3, #00dfd8)' },
+  { name: 'VJ Mark', color: 'linear-gradient(135deg, #f5d100, #f5c518)' },
+  { name: 'VJ Emmy', color: 'linear-gradient(135deg, #7928CA, #FF0080)' },
+  { name: 'VJ Kevo', color: 'linear-gradient(135deg, #00dfd8, #0070f3)' },
+  { name: 'VJ Ice P', color: 'linear-gradient(135deg, #ff4d4d, #f9cb28)' },
+];
+
+
+function groupMoviesBySeries(movies) {
+  if (!movies) return [];
+  const groups = {};
+
+  // More aggressive patterns to catch Seasons, Episodes, Parts, and Volumes
+  const episodePattern = /\s*(?:\(?\s*(?:Season|S|Series|Vol|Volume)\s*\d+.*?\)?|\(?\s*(?:Episode|Ep|Part|Pt|Partie)\s*(?:\d+|[A-Za-z]+).*?\)?|(?:\s+Part\s+\d+)|(?:\s+Ep\s+\d+))\s*/gi;
+  // Metadata like (2025 - ...)
+  const metaPattern = /\s*(?:\(\s*\d{4}\s*-.*?\))\s*/gi;
+  // Suffixes like "- VJ Junior - Luganda"
+  const suffixPattern = /\s*(?:-|–|—)?\s*(?:VJ\s+.*?|Luganda|Translated|Full\s+Movie).*?$/gi;
+
   movies.forEach(m => {
+    // Clean title for grouping
+    let baseTitle = m.title
+      .replace(episodePattern, ' ')
+      .replace(metaPattern, ' ')
+      .replace(suffixPattern, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/[:\-–—\s]+$/, '')
+      .trim();
+    
+    if (!groups[baseTitle]) groups[baseTitle] = [];
+    groups[baseTitle].push(m);
+  });
+
+  const result = [];
+
+  Object.entries(groups).forEach(([baseTitle, groupItems]) => {
+    if (groupItems.length > 1) {
+      // Sort episodes: First prioritize episode_number if present, else alphanumeric title
+      const sortedEpisodes = [...groupItems].sort((a, b) => {
+        if (a.episode_number !== undefined && b.episode_number !== undefined) {
+          return a.episode_number - b.episode_number;
+        }
+        return a.title.localeCompare(b.title, undefined, { numeric: true });
+      });
+      
+      const first = sortedEpisodes[0];
+      
+      result.push({
+        ...first,
+        id: `group-${first.id}`,
+        title: baseTitle,
+        isSeriesGroup: true,
+        episodes: sortedEpisodes,
+        views: groupItems.reduce((acc, curr) => acc + (curr.views || 0), 0),
+        rating: first.rating || '8.5'
+      });
+    } else {
+      result.push(groupItems[0]);
+    }
+  });
+
+  // Sort final result by upload date
+  return result.sort((a, b) => new Date(b.upload_date || 0) - new Date(a.upload_date || 0));
+}
+
+function buildCategoryRows(allGroupedMovies) {
+  const byDate = [...allGroupedMovies].sort((a, b) => new Date(b.upload_date || 0) - new Date(a.upload_date || 0));
+  
+  const genreGroups = {};
+  const vjGroups = {};
+
+  allGroupedMovies.forEach(m => {
     m.category_ids?.forEach(cid => {
       const name = CATEGORY_MAP[cid];
-      if (name && !['VJ Junior','VJ Jingo','VJ Mark','VJ Emmy','VJ Kevo','VJ Ice P','Others'].includes(name)) {
-        if (!genreGroups[name]) genreGroups[name] = [];
-        genreGroups[name].push(m);
+      if (name) {
+        if (['VJ Junior','VJ Jingo','VJ Mark','VJ Emmy','VJ Kevo','VJ Ice P'].includes(name)) {
+          if (!vjGroups[name]) vjGroups[name] = [];
+          vjGroups[name].push(m);
+        } else if (!['Others', 'Series'].includes(name)) {
+          if (!genreGroups[name]) genreGroups[name] = [];
+          genreGroups[name].push(m);
+        }
       }
     });
   });
+
   const rows = [
     { title: "New Releases", icon: "ri-flashlight-fill", movies: byDate.slice(0, 15) },
   ];
+
+  // Add VJ Rows (Sort by movie count)
+  Object.entries(vjGroups)
+    .sort((a, b) => b[1].length - a[1].length)
+    .forEach(([name, vMovies]) => {
+      rows.push({ title: `${name}'s Selection`, icon: "ri-user-star-fill", movies: vMovies.slice(0, 15) });
+    });
+
+  // Add Genre Rows
   Object.entries(genreGroups)
     .sort((a, b) => b[1].length - a[1].length)
     .slice(0, 4)
     .forEach(([name, gMovies]) => {
-      if (gMovies.length >= 3) rows.push({ title: `${name} Masterpieces`, icon: "ri-film-fill", movies: gMovies });
+      if (gMovies.length >= 3) rows.push({ title: `${name} Masterpieces`, icon: "ri-film-fill", movies: gMovies.slice(0, 15) });
     });
+
   return rows;
 }
 
@@ -79,7 +167,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
   const [showControls, setShowControls] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState('main');
-  const [quality, setQuality] = useState('1080p');
+  const [quality, setQuality] = useState('4k');
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [captionsOn, setCaptionsOn] = useState(false);
   const [liked, setLiked] = useState(false);
@@ -87,11 +175,26 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
   const saved = myList && myList.some(m => m.id === movie.id);
   const [buffered, setBuffered] = useState(0);
   const [shareToast, setShareToast] = useState(false);
+  const [playbackError, setPlaybackError] = useState(false);
 
   const genres = movie.category_ids?.map(id => CATEGORY_MAP[id]).filter(Boolean) || ['Action'];
-  const relatedMovies = useMemo(() => {
-    return allMovies.filter(m => m.id !== movie.id).sort(() => 0.5 - Math.random()).slice(0, 12);
+  const [randomizedRelated, setRandomizedRelated] = useState([]);
+
+  useEffect(() => {
+    // Randomize only on client to prevent hydration mismatch
+    const curated = allMovies
+      .filter(m => m.id !== movie.id)
+      .sort(() => 0.5 - Math.random())
+      .slice(0, 12);
+    setRandomizedRelated(curated);
   }, [movie.id, allMovies]);
+
+  const relatedMovies = randomizedRelated;
+
+  // Reset error state when movie or episode changes
+  useEffect(() => {
+    setPlaybackError(false);
+  }, [currentMedia.video_url]);
 
   // Video event handlers
   const onTimeUpdate = useCallback(() => {
@@ -248,7 +351,21 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
             onMouseMove={showControlsTemporarily}
             onMouseLeave={() => playing && setShowControls(false)}
           >
-            {currentMedia.video_url ? (
+            {playbackError || (!currentMedia.video_url || !currentMedia.video_url.includes('http')) ? (
+              <div className={styles.videoErrorCard}>
+                <div className={styles.errorIconWrap}><i className="ri-error-warning-line"></i></div>
+                <h3>Source Unavailable</h3>
+                <p>This movie source is currently undergoing maintenance or is not available in your region. Our team has been notified.</p>
+                <div className={styles.errorActions}>
+                   <button className={styles.btnRetry} onClick={() => { setPlaybackError(false); window.location.reload(); }}>
+                      <i className="ri-refresh-line"></i> Retry
+                   </button>
+                   <button className={styles.btnReport} onClick={() => { onClose(); }}>
+                      Go Back
+                   </button>
+                </div>
+              </div>
+            ) : currentMedia.video_url ? (
               <video
                 key={currentMedia.video_url}
                 ref={videoRef}
@@ -257,15 +374,16 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                 onTimeUpdate={onTimeUpdate}
                 onLoadedMetadata={onLoadedMeta}
                 autoPlay
-                onPlay={() => setPlaying(true)}
+                onPlay={() => { setPlaying(true); setPlaybackError(false); }}
                 onPause={() => setPlaying(false)}
                 onEnded={() => setPlaying(false)}
+                onError={() => setPlaybackError(true)}
                 onClick={togglePlay}
                 poster={movie.artwork_url}
               />
             ) : (
               <div className={styles.videoPlaceholder} onClick={togglePlay}>
-                <img src={movie.artwork_url} alt={movie.title} />
+                <img src={movie.artwork_url || null} alt={movie.title} />
                 <div className={styles.placeholderOverlay}>
                   <div className={styles.bigPlayBtn}><i className="ri-play-fill"></i></div>
                   <p>Click to play • {movie.title}</p>
@@ -354,7 +472,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                             {['Auto', '2160p', '1080p', '720p', '480p', '360p'].map(q => (
                               <button key={q} className={`${styles.settingsItem} ${quality === q ? styles.settingsActive : ''}`}
                                 onClick={() => { setQuality(q); setShowSettings(false); setSettingsTab('main'); }}>
-                                <span>{q} {q === '2160p' ? '4K' : q === '1080p' ? 'HD' : ''}</span>
+                                <span>{q === '4k' ? '4K' : q}</span>
                                 {quality === q && <i className="ri-check-line"></i>}
                               </button>
                             ))}
@@ -441,7 +559,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                 <span className={styles.descTag}>#Translated</span>
               </div>
               <p className={styles.descText}>
-                {currentMedia.description || movie.description || 'Enjoy this incredible premium content on LugaBox. Experience cinema like never before with top-quality translations, crisp audio, and stunning visuals. Available in multiple quality options including 4K Ultra HD.'}
+                {currentMedia.description || movie.description || 'Enjoy this incredible premium content on LugaBox. Experience cinema like never before with top-quality translations, crisp audio, and stunning visuals. Available in multiple quality options including 4K.'}
               </p>
             </div>
           </div>
@@ -455,7 +573,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
                return (
                 <div key={ep.id} className={styles.sidebarCard} style={{ background: activeEpisodeIdx === idx ? 'rgba(255,255,255,0.08)' : '', border: activeEpisodeIdx === idx ? '1px solid rgba(124,58,237,0.4)': ''}} onClick={() => { setActiveEpisodeIdx(idx); window.scrollTo({top:0}); }}>
                   <div className={styles.sidebarThumb}>
-                    <img src={ep.artwork_url || movie.artwork_url} alt={ep.title} loading="lazy" />
+                    <img src={ep.artwork_url || movie.artwork_url || null} alt={ep.title} loading="lazy" />
                     <div className={styles.sidebarDuration}>{ep.episode_number ? `Ep ${ep.episode_number}` : `Part ${idx+1}`}</div>
                   </div>
                   <div className={styles.sidebarInfo}>
@@ -469,7 +587,7 @@ function MoviePlayerPage({ movie, allMovies, onClose, onMovieClick, myList, togg
               return (
                 <div key={m.id} className={styles.sidebarCard} onClick={() => onMovieClick(m)}>
                   <div className={styles.sidebarThumb}>
-                    <img src={m.artwork_url} alt={m.title} loading="lazy" />
+                    <img src={m.artwork_url || null} alt={m.title} loading="lazy" />
                     <div className={styles.sidebarDuration}>{fakeDuration(m.id)}</div>
                   </div>
                   <div className={styles.sidebarInfo}>
@@ -514,7 +632,8 @@ function MovieRow({ title, icon, movies, onMovieClick, onExplore }) {
              return (
               <div key={movie.id} className={styles.movieCard} onClick={() => onMovieClick(movie)}>
                 <div className={styles.movieCardImg}>
-                  <img src={movie.artwork_url || ''} alt={movie.title} loading="lazy" />
+                  <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
+                  {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
                   <div className={styles.movieMetaTop}>
                     <span className={styles.ratingBadge}><i className="ri-star-fill"></i> {movie.rating || '8.5'}</span>
                     <span className={styles.qualityBadge}>4K</span>
@@ -576,7 +695,8 @@ function Top10Row({ movies, onMovieClick }) {
               <div key={movie.id} className={styles.movieCard} style={{ marginLeft: index === 0 ? '20px' : '0' }} onClick={() => onMovieClick(movie)}>
                 <span className={styles.top10Number}>{index + 1}</span>
                 <div className={styles.movieCardImg}>
-                  <img src={movie.artwork_url || ''} alt={movie.title} loading="lazy" />
+                  <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
+                  {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
                   <div className={styles.movieMetaTop}>
                     <span className={styles.ratingBadge}><i className="ri-star-fill"></i> {movie.rating || '9.0'}</span>
                     <span className={styles.qualityBadge}>4K</span>
@@ -612,7 +732,7 @@ function LoadingSkeleton() {
     <div className={styles.app}>
       <div className={styles.loadingScreen}>
         <div className={styles.loadingLogo}>
-          <img src="/logo-full.png" alt="LugaBox Pro" className={styles.brandLogo} />
+          <img src="/logo-full.png" alt="LugaBox" className={styles.brandLogo} />
         </div>
         <div className={styles.loadingSpinner}></div>
         <p className={styles.loadingText}>Loading premium content...</p>
@@ -625,8 +745,12 @@ function LoadingSkeleton() {
 //  Main App Shell
 // ═══════════════════════════════════════
 export default function MovieApp({ movies, initialWatchId = null }) {
-  const { user, userProfile, isAdmin } = useAuth();
-  const { trackWatch, continueWatching } = useApp();
+  const { 
+    user, userProfile, isAdmin, loginWithGoogle, 
+    signInWithEmail, signUpWithEmail, signOut 
+  } = useAuth();
+  const { trackWatch, continueWatching, confirmState, showConfirm } = useApp();
+  const [hasMounted, setHasMounted] = useState(false);
 
   const [selectedMovie, setSelectedMovie] = useState(() => {
     if (initialWatchId) {
@@ -634,6 +758,10 @@ export default function MovieApp({ movies, initialWatchId = null }) {
     }
     return null;
   });
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   // URL Sync for deep linking / routing
   useEffect(() => {
@@ -651,6 +779,11 @@ export default function MovieApp({ movies, initialWatchId = null }) {
   const [activeNav, setActiveNav] = useState('home');
   const [myList, setMyList] = useState([]);
   const [toastMsg, setToastMsg] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [activeHeroIdx, setActiveHeroIdx] = useState(0);
+
+
 
   const toggleMyList = (movie) => {
     setMyList(prev => prev.some(m => m.id === movie.id) ? prev.filter(m => m.id !== movie.id) : [...prev, movie]);
@@ -661,9 +794,19 @@ export default function MovieApp({ movies, initialWatchId = null }) {
     setTimeout(() => setToastMsg(''), 3000);
   };
 
+
+
+
+
   const handleExplore = (title) => {
     setActiveNav('movies');
-    setSearchTerm(title.replace(' Masterpieces', '').replace('New Releases', ''));
+    // If it looks like a VJ name from our list, don't strip anything
+    const isVJ = VJ_LIST.some(vj => vj.name === title);
+    if (isVJ) {
+      setSearchTerm(title);
+    } else {
+      setSearchTerm(title.replace(' Masterpieces', '').replace('New Releases', ''));
+    }
     window.scrollTo({top: 0});
   };
 
@@ -674,38 +817,52 @@ export default function MovieApp({ movies, initialWatchId = null }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const categoryRows = useMemo(() => buildCategoryRows(movies || []), [movies]);
-
-  const heroMovies = useMemo(() => {
-    if (!movies?.length) return [];
-    return [...movies].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 1);
+  const allGroupedMovies = useMemo(() => {
+    const grouped = groupMoviesBySeries(movies || []);
+    if (typeof window !== 'undefined') window.allMovies = grouped;
+    return grouped;
   }, [movies]);
 
-  // Loading state — AFTER all hooks
-  if (!movies || movies.length === 0) {
-    return <LoadingSkeleton />;
-  }
+  const categoryRows = useMemo(() => buildCategoryRows(allGroupedMovies), [allGroupedMovies]);
 
-  // Pin 'Top Gun' to the Hero banner as explicitly requested
-  const currentHero = movies.find(m => m.title?.toLowerCase().includes('top gun')) || movies[0] || null;
+  const heroMovies = useMemo(() => {
+    if (!allGroupedMovies.length) return [];
+    // Sort by views and take top 5 for the hero carousel
+    return [...allGroupedMovies].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
+  }, [allGroupedMovies]);
 
   // Nav filter + search
-  const filteredByNav = activeNav === 'home' ? null
-    : activeNav === 'series' ? movies.filter(m => m.category_ids?.includes('14'))
-    : null;
+  const filteredByNav = useMemo(() => 
+    activeNav === 'home' ? null
+    : activeNav === 'series' ? allGroupedMovies.filter(m => m.category_ids?.includes('14') || m.isSeriesGroup)
+    : null,
+  [activeNav, allGroupedMovies]);
 
-  const searchResults = searchTerm.trim()
-    ? movies.filter(m => {
+  const searchResults = useMemo(() => 
+    searchTerm.trim()
+    ? allGroupedMovies.filter(m => {
         const q = searchTerm.toLowerCase();
         return m.title?.toLowerCase().includes(q) || m.vj_labels?.some(v => v.toLowerCase().includes(q));
       })
-    : null;
+    : null,
+  [searchTerm, allGroupedMovies]);
+
+  const showingFilteredContent = searchResults || filteredByNav;
+
+  // Hero Carousel Timer
+  useEffect(() => {
+    if (!heroMovies.length || showingFilteredContent || activeNav !== 'home') return;
+    const interval = setInterval(() => {
+      setActiveHeroIdx(prev => (prev + 1) % heroMovies.length);
+    }, 8000);
+    return () => clearInterval(interval);
+  }, [heroMovies.length, showingFilteredContent, activeNav]);
 
   // Smart dynamic image pickers for Topics
   const getTopicImg = useCallback((term) => {
-    const movieMatch = movies?.find(m => m.category_ids?.some(cid => (CATEGORY_MAP[cid] || '').toLowerCase().includes(term.toLowerCase())));
-    return movieMatch?.artwork_url || movies?.[0]?.artwork_url;
-  }, [movies]);
+    const movieMatch = allGroupedMovies?.find(m => m.category_ids?.some(cid => (CATEGORY_MAP[cid] || '').toLowerCase().includes(term.toLowerCase())));
+    return movieMatch?.artwork_url || allGroupedMovies?.[0]?.artwork_url;
+  }, [allGroupedMovies]);
 
   const topicCards = useMemo(() => [
     { title: 'Blockbusters', subtitle: 'Explore Now', bg: 'linear-gradient(135deg, #1f1c2c, #928dab)', icon: 'ri-vip-crown-fill', img: getTopicImg('Action') },
@@ -714,12 +871,21 @@ export default function MovieApp({ movies, initialWatchId = null }) {
     { title: 'Sci-Fi Worlds', subtitle: 'Beyond Reality', bg: 'linear-gradient(135deg, #093028, #237A57)', icon: 'ri-rocket-2-fill', img: getTopicImg('Horror') },
   ], [getTopicImg]);
 
+  // Loading state — AFTER all hooks
+  if (!hasMounted || !movies || movies.length === 0) {
+    return <LoadingSkeleton />;
+  }
+
+  // Pin 'Top Gun' to the Hero banner as explicitly requested
+  const currentHero = allGroupedMovies.find(m => m.title?.toLowerCase().includes('top gun')) || allGroupedMovies[0] || null;
+
+
   // ─── If a movie is selected, show full-page YouTube-style player ───
   if (selectedMovie) {
     return (
       <MoviePlayerPage
         movie={selectedMovie}
-        allMovies={movies}
+        allMovies={allGroupedMovies}
         myList={myList}
         toggleMyList={toggleMyList}
         onClose={() => setSelectedMovie(null)}
@@ -728,7 +894,7 @@ export default function MovieApp({ movies, initialWatchId = null }) {
     );
   }
 
-  const showingFilteredContent = searchResults || filteredByNav;
+
 
   return (
     <div className={styles.app}>
@@ -743,72 +909,186 @@ export default function MovieApp({ movies, initialWatchId = null }) {
          <div className={styles.orb2}></div>
       </div>
 
+      {/* ─── Side Drawer ─── */}
+      <div className={`${styles.sideDrawerOverlay} ${drawerOpen ? styles.drawerOverlayActive : ''}`} onClick={() => setDrawerOpen(false)}></div>
+      <aside className={`${styles.sideDrawer} ${drawerOpen ? styles.sideDrawerOpen : ''}`}>
+        <div className={styles.drawerHeader}>
+          <button className={styles.iconBtn} onClick={() => setDrawerOpen(false)}><i className="ri-menu-line"></i></button>
+          <div className={styles.brandWrapper} onClick={() => { setActiveNav('home'); setDrawerOpen(false); }}>
+            <img src="/icon.png" alt="Icon" className={styles.navIcon} />
+            <span className={styles.brandText}>LugaBox</span>
+          </div>
+        </div>
+        <div className={styles.drawerLinks}>
+          <div className={`${activeNav === 'home' ? styles.drawerLinkActive : styles.drawerLink}`} onClick={() => { setActiveNav('home'); setDrawerOpen(false); }}>
+            <i className="ri-home-5-line"></i> <span>Home</span>
+          </div>
+          <div className={`${activeNav === 'movies' ? styles.drawerLinkActive : styles.drawerLink}`} onClick={() => { setActiveNav('movies'); setDrawerOpen(false); }}>
+            <i className="ri-film-line"></i> <span>Movies</span>
+          </div>
+          <div className={`${activeNav === 'series' ? styles.drawerLinkActive : styles.drawerLink}`} onClick={() => { setActiveNav('series'); setDrawerOpen(false); }}>
+            <i className="ri-tv-line"></i> <span>Series</span>
+          </div>
+          <div className={`${activeNav === 'mylist' ? styles.drawerLinkActive : styles.drawerLink}`} onClick={() => { setActiveNav('mylist'); setDrawerOpen(false); }}>
+            <i className="ri-heart-line"></i> <span>My List</span>
+          </div>
+          <hr className={styles.drawerSeparator} />
+          {user ? (
+            <>
+              <div className={`${activeNav === 'dashboard' ? styles.drawerLinkActive : styles.drawerLink}`} onClick={() => { setActiveNav('dashboard'); setDrawerOpen(false); }}>
+                <i className="ri-layout-grid-line"></i> <span>Dashboard</span>
+              </div>
+              {isAdmin && (
+                <div className={`${activeNav === 'admin' ? styles.drawerLinkActive : styles.drawerLink}`} onClick={() => { setActiveNav('admin'); setDrawerOpen(false); }}>
+                  <i className="ri-shield-user-line"></i> <span>Admin Panel</span>
+                </div>
+              )}
+              <div className={styles.drawerLink} onClick={() => { 
+                showConfirm({
+                  title: 'Sign Out',
+                  message: 'Are you sure you want to sign out of LugaBox?',
+                  onConfirm: () => { signOut(); setDrawerOpen(false); setActiveNav('home'); },
+                  icon: 'ri-logout-box-r-line'
+                });
+              }}>
+                <i className="ri-logout-box-r-line"></i> <span>Sign Out</span>
+              </div>
+            </>
+          ) : (
+             <div className={styles.drawerLink} onClick={() => { setShowAuthModal(true); setDrawerOpen(false); }}>
+                <i className="ri-user-add-line"></i> <span>Sign In</span>
+             </div>
+          )}
+        </div>
+      </aside>
+
+      {/* ─── Auth Modal (Premium) ─── */}
+      <AuthModal 
+        isOpen={showAuthModal} 
+        onClose={() => setShowAuthModal(false)}
+        onToast={showToast}
+      />
+
       {/* ─── Navbar ─── */}
       <nav className={`${styles.navbar} ${navScrolled ? styles.scrolled : ''}`}>
         <div className={styles.navLeft}>
-          <div className={styles.logo} onClick={() => { setActiveNav('home'); setSearchTerm(''); setSelectedMovie(null); }}>
-            <img src="/logo-full.png" alt="LugaBox Pro" className={styles.brandLogo} />
+          <button className={styles.iconBtn} onClick={() => setDrawerOpen(true)}><i className="ri-menu-line"></i></button>
+          <div className={styles.brandWrapper} onClick={() => { setActiveNav('home'); setSearchTerm(''); setSelectedMovie(null); }}>
+            <img src="/icon.png" alt="Icon" className={styles.navIcon} />
+            <span className={styles.brandText}>LugaBox</span>
           </div>
-          <ul className={styles.navLinks}>
-            <li className={activeNav === 'home' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('home'); setSearchTerm(''); }}>
-              <i className="ri-home-smile-line"></i> Home
-            </li>
-            <li className={activeNav === 'movies' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('movies'); setSearchTerm(''); }}>
-              <i className="ri-movie-2-line"></i> Movies
-            </li>
-            <li className={activeNav === 'series' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('series'); setSearchTerm(''); }}>
-              <i className="ri-tv-2-line"></i> Series
-            </li>
-            <li className={activeNav === 'mylist' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('mylist'); setSearchTerm(''); }}>
-              <i className="ri-star-smile-line"></i> My List
-            </li>
-            {user && (
-              <li className={activeNav === 'dashboard' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('dashboard'); setSearchTerm(''); }}>
-                <i className="ri-dashboard-line"></i> Dashboard
-              </li>
-            )}
-            {isAdmin && (
-              <li className={activeNav === 'admin' ? styles.navLinkActive : styles.navLink} onClick={() => { setActiveNav('admin'); setSearchTerm(''); }}>
-                <i className="ri-shield-star-line"></i> Admin
-              </li>
-            )}
-          </ul>
         </div>
-        <div className={styles.navRight}>
+
+        <div className={styles.navCenter}>
           <div className={styles.searchBox}>
             <i className="ri-search-line"></i>
             <input type="text" placeholder="Search for movies, actors, VJs..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
           </div>
-          <div className={styles.userIcon}><i className="ri-user-smile-fill"></i></div>
-          <button className={styles.btnSubscribe} onClick={() => showToast('Redirecting to secure premium checkout...')}>Upgrade to Pro</button>
+        </div>
+
+        <div className={styles.navRight}>
+          {user ? (
+             <div className={styles.navUserActions}>
+               <button className={styles.iconBtn} onClick={() => setActiveNav('dashboard')} title="Settings">
+                 <i className="ri-settings-4-line"></i>
+               </button>
+               <button className={styles.iconBtn} onClick={() => { 
+                 showConfirm({
+                   title: 'Sign Out',
+                   message: 'Are you sure you want to sign out?',
+                   onConfirm: () => { signOut(); setActiveNav('home'); },
+                   icon: 'ri-logout-box-r-line'
+                 });
+               }} title="Sign Out">
+                 <i className="ri-logout-box-r-line"></i>
+               </button>
+               <div className={styles.navAvatarWrapper} onClick={() => setActiveNav('dashboard')}>
+                 <img 
+                   src={userProfile?.avatar_url || user?.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.email)}&background=7c3aed&color=fff`} 
+                   alt="Profile" 
+                   className={styles.navAvatar} 
+                 />
+               </div>
+             </div>
+          ) : (
+             <button className={styles.btnSignIn} onClick={() => setShowAuthModal(true)}>
+                <i className="ri-user-received-line"></i> Sign In
+             </button>
+          )}
         </div>
       </nav>
 
-      {/* ─── Hero ─── */}
-      {currentHero && !showingFilteredContent && activeNav === 'home' && (
+      {/* ─── Hero Carousel ─── */}
+      {!showingFilteredContent && activeNav === 'home' && heroMovies.length > 0 && (
         <section className={styles.hero}>
-          <div className={styles.heroBg} style={{ backgroundImage: `url(${currentHero.artwork_url})` }}></div>
-          <div className={styles.heroOverlay}></div>
-          <div className={styles.heroInfo}>
-            <div className={styles.heroBadges}>
-               <span className={styles.badgeImdb}><i className="ri-star-fill"></i> 9.2</span>
-               <span className={styles.badgeGradient}>New Release</span>
-               <span className={styles.badgeSolid}>4K HDR</span>
-               <span className={styles.badgeOutline}>{currentHero.upload_date?.substring(0,4) || '2025'}</span>
+          {heroMovies.map((hero, idx) => (
+            <div 
+              key={hero.id} 
+              className={`${styles.heroSlide} ${idx === activeHeroIdx ? styles.heroActive : ''}`}
+              style={{ backgroundImage: `url(${hero.artwork_url})` }}
+            >
+              <div className={styles.heroOverlay}></div>
+              <div className={styles.heroInfo}>
+                <div className={styles.heroBadges}>
+                   <span className={styles.badgeImdb}><i className="ri-star-fill"></i> {hero.rating || '9.0'}</span>
+                   <span className={styles.badgeGradient}>Trending Now</span>
+                   <span className={styles.badgeSolid}>4K</span>
+                   <span className={styles.badgeOutline}>{hero.upload_date?.substring(0,4) || '2025'}</span>
+                </div>
+                <h2 className={styles.heroTitle}>{hero.title}</h2>
+                <p className={styles.heroDesc}>
+                   {hero.description || 'Dive into an unforgettable journey translated by top VJs in incredible 4K. Always 100% free on LugaBox.'}
+                </p>
+                <div className={styles.heroActions}>
+                  <div className={styles.heroBtnGroup}>
+                    <button className={styles.btnPlayHero} onClick={() => setSelectedMovie(hero)}>
+                      <i className="ri-play-fill"></i> Watch Now
+                    </button>
+                    <button className={styles.btnMoreHero} onClick={() => setSelectedMovie(hero)}>
+                      Details
+                    </button>
+                    <button className={styles.btnSquareLg} title="Add to list" onClick={() => toggleMyList(hero)}>
+                      <i className={myList.some(m => m.id === hero.id) ? "ri-check-line" : "ri-add-line"}></i>
+                    </button>
+                  </div>
+
+                  {/* Carousel Dots - Integrated into Actions row */}
+                  <div className={styles.heroDots}>
+                    {heroMovies.map((_, i) => (
+                      <div 
+                        key={i} 
+                        className={`${styles.heroDot} ${i === activeHeroIdx ? styles.heroDotActive : ''}`}
+                        onClick={() => setActiveHeroIdx(i)}
+                      ></div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-            <h2 className={styles.heroTitle}>{currentHero.title}</h2>
-            <p className={styles.heroDesc}>
-               {currentHero.description || 'Dive into an unforgettable journey translated by top VJs in incredible 4K HDR. Exclusive to LugaBox Pro.'}
-            </p>
-            <div className={styles.heroActions}>
-              <button className={styles.btnPlayHero} onClick={() => setSelectedMovie(currentHero)}>
-                <i className="ri-play-fill"></i> Start Watching
-              </button>
-              <button className={styles.btnMoreHero} onClick={() => setSelectedMovie(currentHero)}>
-                More Details
-              </button>
-              <button className={styles.btnSquareLg} title="Add to list" onClick={() => toggleMyList(currentHero)}><i className={myList && myList.some(m => m.id === currentHero?.id) ? "ri-check-line" : "ri-add-line"}></i></button>
-            </div>
+          ))}
+
+
+        </section>
+      )}
+
+      {/* ─── VJ Rolling Marquee (Animated) ─── */}
+      {!showingFilteredContent && activeNav === 'home' && (
+        <section className={styles.vjRollingRow}>
+          <div className={styles.vjMarquee}>
+            {[...VJ_LIST, ...VJ_LIST, ...VJ_LIST].map((vj, idx) => (
+              <div 
+                key={`${vj.name}-${idx}`} 
+                className={styles.vjCard}
+                onClick={() => handleExplore(vj.name)}
+              >
+                <div className={styles.vjGlow}></div>
+                <div className={styles.vjActiveDot}></div>
+                <div className={styles.vjAvatar} style={{ background: vj.color }}>
+                  {vj.name.split(' ').map(n => n[0]).join('')}
+                </div>
+                <span className={styles.vjName}>{vj.name}</span>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -832,19 +1112,20 @@ export default function MovieApp({ movies, initialWatchId = null }) {
       {/* ─── Content ─── */}
       {!showingFilteredContent && activeNav === 'home' ? (
          <>
-           <Top10Row movies={movies} onMovieClick={setSelectedMovie} />
+           <Top10Row movies={allGroupedMovies} onMovieClick={setSelectedMovie} />
            {categoryRows.map(row => (
               <MovieRow key={row.title} title={row.title} icon={row.icon} movies={row.movies} onMovieClick={setSelectedMovie} onExplore={handleExplore} />
            ))}
          </>
       ) : activeNav === 'movies' ? (
          <div className={styles.filteredSection}>
-            <div className={styles.rowHeader}><h3 className={styles.rowTitle}><i className="ri-movie-2-line"></i> All Movies ({movies.length})</h3></div>
+            <div className={styles.rowHeader}><h3 className={styles.rowTitle}><i className="ri-movie-2-line"></i> All Movies ({allGroupedMovies.length})</h3></div>
             <div className={styles.gridView}>
-               {movies.map(movie => (
+               {allGroupedMovies.map(movie => (
                   <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
                      <div className={styles.movieCardImg}>
-                        <img src={movie.artwork_url} alt={movie.title} loading="lazy" />
+                        <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
+                        {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
                         <div className={styles.movieMetaTop}>
                            <span className={styles.ratingBadge}><i className="ri-star-fill"></i> {movie.rating || '8.5'}</span>
                            <span className={styles.qualityBadge}>4K</span>
@@ -861,19 +1142,21 @@ export default function MovieApp({ movies, initialWatchId = null }) {
          </div>
       ) : activeNav === 'series' ? (
          <div className={styles.filteredSection}>
-            <div className={styles.rowHeader}><h3 className={styles.rowTitle}><i className="ri-tv-2-line"></i> TV Series</h3></div>
-            {(filteredByNav?.length || 0) === 0 ? (
+            <div className={styles.rowHeader}><h3 className={styles.rowTitle}><i className="ri-tv-2-line"></i> TV Series ({(filteredByNav || []).length})</h3></div>
+            {(!filteredByNav || filteredByNav.length === 0) ? (
                <div className={styles.emptyState}><i className="ri-tv-2-line"></i><p>No series found yet</p></div>
             ) : (
                <div className={styles.gridView}>
                   {filteredByNav.map(movie => (
                      <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
                         <div className={styles.movieCardImg}>
-                           <img src={movie.artwork_url} alt={movie.title} loading="lazy" />
+                           <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
+                           {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
                            <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
                         </div>
                         <div className={styles.movieCardStaticInfo}>
                            <p className={styles.movieCardTitle}>{movie.title}</p>
+                           <p className={styles.movieCardGenres}>{movie.vj_labels?.[0] || 'VJ'}</p>
                         </div>
                      </div>
                   ))}
@@ -891,10 +1174,11 @@ export default function MovieApp({ movies, initialWatchId = null }) {
                </div>
             ) : (
                <div className={styles.gridView}>
-                  {myList.map(movie => (
+                  {groupMoviesBySeries(myList).map(movie => (
                      <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
                         <div className={styles.movieCardImg}>
-                           <img src={movie.artwork_url} alt={movie.title} loading="lazy" />
+                           <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
+                           {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
                            <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
                         </div>
                         <div className={styles.movieCardStaticInfo}>
@@ -907,7 +1191,11 @@ export default function MovieApp({ movies, initialWatchId = null }) {
             )}
          </div>
       ) : activeNav === 'dashboard' ? (
-         <UserDashboard movies={movies} onMovieClick={(m) => { setSelectedMovie(m); window.scrollTo({ top: 0 }); }} />
+         <UserDashboard 
+            movies={allGroupedMovies} 
+            onMovieClick={(m) => { setSelectedMovie(m); window.scrollTo({ top: 0 }); }} 
+            onHome={() => { setActiveNav('home'); setSearchTerm(''); window.scrollTo({ top: 0 }); }}
+         />
       ) : activeNav === 'admin' && isAdmin ? (
          <AdminPanel movies={movies} />
       ) : searchResults ? (
@@ -920,7 +1208,8 @@ export default function MovieApp({ movies, initialWatchId = null }) {
                   {searchResults.map(movie => (
                      <div key={movie.id} className={styles.movieCard} onClick={() => setSelectedMovie(movie)}>
                         <div className={styles.movieCardImg}>
-                           <img src={movie.artwork_url} alt={movie.title} loading="lazy" />
+                           <img src={movie.artwork_url || null} alt={movie.title} loading="lazy" />
+                           {movie.isSeriesGroup && <div className={styles.seriesBadge}>SERIES</div>}
                            <div className={styles.moviePlayBtn}><div className={styles.playIconWrap}><i className="ri-play-fill"></i></div></div>
                         </div>
                         <div className={styles.movieCardStaticInfo}>
@@ -938,8 +1227,9 @@ export default function MovieApp({ movies, initialWatchId = null }) {
       <footer className={styles.footer}>
          <div className={styles.footerGrid}>
             <div className={styles.footerCol}>
-               <div className={styles.footerLogo}>
-                  <img src="/logo-full.png" alt="LugaBox Pro" className={styles.brandLogo} />
+               <div className={styles.brandWrapper}>
+                  <img src="/icon.png" alt="Icon" className={styles.navIcon} />
+                  <span className={styles.brandText}>LugaBox</span>
                </div>
                <p>Experience the most premium translated cinematic content. Immerse yourself in stories with unmatched quality and depth.</p>
             </div>
@@ -954,7 +1244,12 @@ export default function MovieApp({ movies, initialWatchId = null }) {
             </div>
             <div className={styles.footerCol}>
                <h4>Legal & Help</h4>
-               <ul className={styles.footerLinks}><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li><li><a href="mailto:support@lugabox.com">Support</a></li><li><a href="mailto:contact@lugabox.com">Contact</a></li></ul>
+               <ul className={styles.footerLinks}>
+                 <li><a href="/terms">Terms</a></li>
+                 <li><a href="/privacy">Privacy</a></li>
+                 <li><a href="mailto:support@lugabox.com">Support</a></li>
+                 <li><a href="/admin/login" style={{ color: '#8b5cf6', fontWeight: 600 }}>Staff Portal</a></li>
+               </ul>
             </div>
             <div className={styles.footerCol}>
                <h4>Get The App</h4>
@@ -966,6 +1261,18 @@ export default function MovieApp({ movies, initialWatchId = null }) {
          </div>
          <div className={styles.footerBottom}><p>&copy; 2026 LugaBox Premium. Engineered for excellence.</p></div>
       </footer>
+
+      {/* ─── Global Custom Modals ─── */}
+      <ConfirmModal 
+        isOpen={confirmState.isOpen}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmText={confirmState.confirmText}
+        cancelText={confirmState.cancelText}
+        onConfirm={confirmState.onConfirm}
+        onCancel={confirmState.onCancel}
+        icon={confirmState.icon}
+      />
     </div>
   );
 }

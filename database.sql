@@ -3,6 +3,12 @@
 -- ║  Run this in Supabase SQL Editor                 ║
 -- ╚══════════════════════════════════════════════════╝
 
+--  1. EXTENSIONS & SETUP
+-- ═══════════════════════════════════════
+
+-- Enable pgcrypto for password hashing
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- ═══════════════════════════════════════
 --  1. USER PROFILES
 -- ═══════════════════════════════════════
@@ -24,6 +30,16 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
+-- Admin check function to prevent RLS recursion
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_profiles
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+$$ LANGUAGE sql SECURITY DEFINER;
+
+
 ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
 
 -- Users can read their own profile
@@ -42,15 +58,10 @@ CREATE POLICY "Users can insert own profile"
   ON public.user_profiles FOR INSERT
   WITH CHECK (auth.uid() = id);
 
--- Admins can view all profiles
+-- Admins can view all profiles (RECURSION-SAFE)
 CREATE POLICY "Admins can view all profiles"
   ON public.user_profiles FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.user_profiles
-      WHERE id = auth.uid() AND role = 'admin'
-    )
-  );
+  USING (is_admin());
 
 -- Admins can update any profile (including role changes)
 CREATE POLICY "Admins can update any profile"
@@ -511,9 +522,41 @@ SELECT
 FROM public.user_profiles;
 
 -- ═══════════════════════════════════════
+--  13. SEED ADMIN USER
+-- ═══════════════════════════════════════
+
+-- This script safely inserts the user into auth.users.
+-- Password: Liky669911
+DO $$
+DECLARE
+  new_user_id UUID := gen_random_uuid();
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE email = 'likyjosh34@gmail.com') THEN
+    INSERT INTO auth.users (
+      instance_id, id, aud, role, email, encrypted_password,
+      email_confirmed_at, recovery_sent_at, last_sign_in_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, email_change, email_change_token_new, recovery_token
+    )
+    VALUES (
+      '00000000-0000-0000-0000-000000000000',
+      new_user_id,
+      'authenticated',
+      'authenticated',
+      'likyjosh34@gmail.com',
+      crypt('Liky669911', gen_salt('bf')),
+      now(), now(), now(),
+      '{"provider":"email","providers":["email"]}',
+      '{"display_name":"LikyJosh Admin"}',
+      now(), now(), '', '', '', ''
+    );
+    
+    RAISE NOTICE 'Admin user created successfully.';
+  ELSE
+    RAISE NOTICE 'Admin user already exists.';
+  END IF;
+END $$;
+
+-- ═══════════════════════════════════════
 --  DONE! Your database is ready.
---  
---  Admin: likyjosh34@gmail.com
---  When this email signs up, they automatically
---  get the 'admin' role via the trigger.
 -- ═══════════════════════════════════════

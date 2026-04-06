@@ -15,6 +15,31 @@ export const AppProvider = ({ children }) => {
   const [subscriptions, setSubscriptions] = useState([]);
   const [userLikes, setUserLikes] = useState([]);
 
+  // ─── Global Pop Card System ───
+  const [confirmState, setConfirmState] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmText: 'Confirm',
+    cancelText: 'Cancel',
+    onConfirm: () => {},
+    onCancel: () => {},
+    icon: 'ri-question-line'
+  });
+
+  const showConfirm = useCallback(({ title, message, confirmText, cancelText, onConfirm, onCancel, icon }) => {
+    setConfirmState({
+      isOpen: true,
+      title: title || 'Confirm Action',
+      message: message || 'Are you sure you want to proceed?',
+      confirmText: confirmText || 'Confirm',
+      cancelText: cancelText || 'Cancel',
+      onConfirm: () => { onConfirm?.(); setConfirmState(prev => ({ ...prev, isOpen: false })); },
+      onCancel: () => { onCancel?.(); setConfirmState(prev => ({ ...prev, isOpen: false })); },
+      icon: icon || 'ri-question-line'
+    });
+  }, []);
+
   // ─── Fetch user data from Supabase ───
   const loadUserData = useCallback(async () => {
     if (!user) {
@@ -200,6 +225,7 @@ export const AppProvider = ({ children }) => {
       submitReport,
       subscriptions, subscribeToVJ, isSubscribed,
       userLikes, toggleLike, getLikeStatus,
+      confirmState, showConfirm
     }}>
       {children}
     </AppContext.Provider>
